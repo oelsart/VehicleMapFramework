@@ -42,17 +42,6 @@ public class VehicleRoleHandlerBuildable : VehicleRoleHandler, IExposable, IThin
     }
   }
 
-  public new void DynamicDrawPhaseAt(DrawPhase phase, in TransformData transformData, bool forceDraw = false)
-  {
-    foreach (var item in thingOwner)
-    {
-      var value = role.PawnRenderer.RotFor(transformData.orientation);
-      var vector = role.PawnRenderer.DrawOffsetFor(transformData.orientation)
-        .RotatedBy(transformData.rotation);
-      item.Drawer.renderer.DynamicDrawPhaseAt(phase, transformData.position + vector, value, neverAimWeapon: true);
-    }
-  }
-
 
   public VehicleRoleHandlerBuildable()
   {
