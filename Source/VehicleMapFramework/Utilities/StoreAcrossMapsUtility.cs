@@ -129,7 +129,7 @@ public static class StoreAcrossMapsUtility
     }
     else
     {
-      startMap = carrier.DepartMapOrPawnMap;
+      startMap = carrier.DepartMapOrMap;
       start = carrier.PositionHeld;
     }
 

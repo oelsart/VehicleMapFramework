@@ -16,7 +16,7 @@ public static class CrossMapForbidUtility
         return c.IsForbidden(pawn);
       
       var pos = pawn.PositionOnAnotherMap(map);
-      using var teleporter = new VirtualTeleporter(pawn, map, pos, setDepartMap: pawn is { DepartMap: null });
+      using var teleporter = new VirtualTeleporter(pawn, map, pos, true);
       return c.IsForbidden(pawn);
     }
 
@@ -27,7 +27,7 @@ public static class CrossMapForbidUtility
         return c.IsForbidden(pawn);
 
       var pos = pawn.PositionOnAnotherMap(map);
-      using var teleporter = new VirtualTeleporter(pawn, map, pos, setDepartMap: pawn is { DepartMap: null });
+      using var teleporter = new VirtualTeleporter(pawn, map, pos, true);
       return c.IsForbidden(pawn);
     }
   }

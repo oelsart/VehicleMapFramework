@@ -12,8 +12,9 @@ public readonly struct VirtualTeleporter : IDisposable
   private readonly Map _map;
   private readonly IntVec3 _pos = IntVec3.Invalid;
   private readonly bool _setDepartMap;
-  private readonly bool _departMapIsNull;
-  private readonly bool _departPositionIsNull;
+  private readonly bool _setDepartPosition;
+  private readonly Map _prevDepartMap;
+  private readonly IntVec3? _prevDepartPosition;
 
   public VirtualTeleporter(Thing thing, Map map, IntVec3? c = null, bool setDepartMap = false)
   {
@@ -24,22 +25,20 @@ public readonly struct VirtualTeleporter : IDisposable
     _pos = thing.Position;
     if (map is not null)
       mapIndexOrState(thing) = (sbyte)map.Index;
-    if (c.HasValue) thing.SetPositionDirect(c.Value);
+    _setDepartPosition = c.HasValue;
+    if (_setDepartPosition) thing.SetPositionDirect(c.Value);
     _setDepartMap = setDepartMap;
-    if (_setDepartMap && thing is Pawn pawn)
+    if (thing is Pawn pawn)
     {
-      if (pawn.DepartMap is null)
+      if (_setDepartMap)
       {
-        pawn.DepartMap = _map;
-        _departMapIsNull = true;
+        _prevDepartMap = pawn.DepartMap;
+        pawn.DepartMap ??= _map;
       }
-      if (c.HasValue)
+      if (_setDepartPosition)
       {
-        if (pawn.DepartPosition is null)
-        {
-          pawn.DepartPosition = _pos;
-          _departPositionIsNull = true;
-        }
+        _prevDepartPosition = pawn.DepartPosition;
+        pawn.DepartPosition ??= _pos;
       }
     }
   }
@@ -52,12 +51,16 @@ public readonly struct VirtualTeleporter : IDisposable
         mapIndexOrState(_thing) = (sbyte)_map.Index;
       if (_pos.IsValid)
         _thing.SetPositionDirect(_pos);
-      if (_setDepartMap && _thing is Pawn pawn)
+      if (_thing is Pawn pawn)
       {
-        if (_departMapIsNull)
-          pawn.DepartMap = null;
-        if (_departPositionIsNull)
-          pawn.DepartPosition = null;
+        if (_setDepartMap)
+        {
+          pawn.DepartMap = _prevDepartMap;
+        }
+        if (_setDepartPosition)
+        {
+          pawn.DepartPosition = _prevDepartPosition;
+        }
       }
     }
   }

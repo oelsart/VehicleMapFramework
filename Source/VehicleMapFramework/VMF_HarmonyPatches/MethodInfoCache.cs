@@ -101,9 +101,9 @@ public class MethodInfoCache
     
     public readonly MethodInfo m_MapHeldBaseMapOrCaravan = ((Delegate)VehicleMapUtility.get_MapHeldBaseMapOrCaravan).Method;
     
-    public readonly MethodInfo m_DepartMapOrPawnMap = ((Delegate)CrossMapReachabilityUtility.get_DepartMapOrPawnMap).Method;
+    public readonly MethodInfo m_DepartMapOrPawnMap = ((Delegate)CrossMapReachabilityUtility.get_DepartMapOrMap).Method;
     
-    public readonly MethodInfo m_DepartMapOrPawnMapHeld = ((Delegate)CrossMapReachabilityUtility.get_DepartMapOrPawnMapHeld).Method;
+    public readonly MethodInfo m_DepartMapOrPawnMapHeld = ((Delegate)CrossMapReachabilityUtility.get_DepartMapOrMapHeld).Method;
 
     public readonly MethodInfo g_Thing_Position = AccessTools.PropertyGetter(typeof(Thing), nameof(Thing.Position));
 

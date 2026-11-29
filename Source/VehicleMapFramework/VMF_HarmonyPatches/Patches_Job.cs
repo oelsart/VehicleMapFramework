@@ -762,8 +762,8 @@ public static class Patch_ItemAvailability_ThingsAvailableAnywhere
 [HarmonyPatch(typeof(GenClosest), nameof(GenClosest.ClosestThingReachable))]
 public static class Patch_GenClosest_ClosestThingReachable
 {
-  public static bool forceCrossMap;
-  
+  public static bool ForceCrossMap { private get; set; }
+
   [HarmonyReversePatch(HarmonyReversePatchType.Snapshot)]
   [PatchLevel(Level.Mandatory)]
   [MethodImpl(MethodImplOptions.NoInlining)] //リバースパッチはインライン化させないほうがいい。これ豆な
@@ -794,7 +794,7 @@ public static class Patch_GenClosest_ClosestThingReachable
     if (!map.CrossMapContext || traverseParams.pawn is not { } pawn) return;
 
     // 非プレイヤーポーンが車両マップの椅子に座ろうとすることなどの防止
-    if (!forceCrossMap && pawn is { Faction.IsPlayer: false }) return;
+    if (!ForceCrossMap && pawn is { Faction.IsPlayer: false }) return;
     customGlobalSearchSet = customGlobalSearchSet?.Where(t => t.Map != map);
     __result ??= GenClosestCrossMap.ClosestThingReachable(root, map, thingReq, peMode, traverseParams, maxDistance,
       validator, customGlobalSearchSet, searchRegionsMin, searchRegionsMax, forceAllowGlobalSearch,
@@ -1127,7 +1127,7 @@ public static class Patch_ForbidUtility_InAllowedArea
       var cell = c.ToBaseMapCoord(vehicle);
       if (cell.InBounds(vehicle.Map))
       {
-        using var _ = new VirtualTeleporter(forPawn, vehicle.Map);
+        using var _ = new VirtualTeleporter(forPawn, vehicle.Map, setDepartMap: true);
         __result = InAllowedArea(cell);
       }
     }
