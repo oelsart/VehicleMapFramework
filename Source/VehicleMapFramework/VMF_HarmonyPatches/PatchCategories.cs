@@ -72,8 +72,6 @@ internal static class PatchCategories
   
   public const string DefensiveNetwork = "VMF_Patches_DefensiveNetwork";
 
-  public const string DoNotHitMe = "VMF_Patches_DoNotHitMe";
-
   public const string DrakkenLaserDrill = "VMF_Patches_DrakkenLaserDrill";
 
   public const string DrillTurret = "VMF_Patches_DrillTurret";
