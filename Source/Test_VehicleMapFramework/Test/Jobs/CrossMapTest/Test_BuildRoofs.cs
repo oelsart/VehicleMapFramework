@@ -24,7 +24,10 @@ internal class Test_BuildRoofs(VehicleGroup group) : CrossMapWorkGiverTestBase(g
 
   public override void TearDown()
   {
+    var map = GroundMap;
     base.TearDown();
+    map.areaManager.BuildRoof[cell] = false;
+    map.roofGrid.SetRoof(wall.Position, null);
     wall.Destroy();
     wall = null;
   }

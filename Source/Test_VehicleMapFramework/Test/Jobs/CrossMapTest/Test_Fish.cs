@@ -6,10 +6,9 @@ namespace VehicleMapFramework.Test;
 
 internal class Test_Fish(VehicleGroup group) : CrossMapWorkGiverTestBase(group)
 {
-
   private IntVec3 cell;
-
   private Zone_Fishing zone;
+  private TerrainDef terrain;
 
   public override WorkGiverDef WorkGiverDef => DefDatabase<WorkGiverDef>.GetNamed("Fish");
 
@@ -21,6 +20,7 @@ internal class Test_Fish(VehicleGroup group) : CrossMapWorkGiverTestBase(group)
     map.zoneManager.RegisterZone(zone);
     cell = FromRUCorner(map, 4);
     zone.AddCell(cell);
+    terrain = cell.GetTerrain(map);
     map.terrainGrid.SetTerrain(cell, TerrainDefOf.WaterShallow);
     cell.GetWaterBody(map).Population = 200;
   }
@@ -29,7 +29,7 @@ internal class Test_Fish(VehicleGroup group) : CrossMapWorkGiverTestBase(group)
   {
     zone.Delete();
     zone = null;
-    GroundMap.terrainGrid.SetTerrain(cell, TerrainDefOf.Sand);
+    GroundMap.terrainGrid.SetTerrain(cell, terrain);
     base.TearDown();
   }
 }

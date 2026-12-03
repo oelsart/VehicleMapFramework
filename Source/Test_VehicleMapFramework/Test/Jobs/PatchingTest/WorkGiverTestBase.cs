@@ -224,7 +224,6 @@ internal abstract class WorkGiverTestBase(VehicleGroup group)
     if (workGiverDef.scanThings)
     {
       result.things = scanner.PotentialWorkThingsGlobalAll(pawn)?.ToList();
-      RemoveGroupVehicle();
       var flag = pawn.carryTracker?.CarriedThing != null &&
                  scanner.PotentialWorkThingRequest.Accepts(pawn.carryTracker.CarriedThing) &&
                  Validator(pawn.carryTracker.CarriedThing);
@@ -237,7 +236,6 @@ internal abstract class WorkGiverTestBase(VehicleGroup group)
             pawn,
             scanner)
         ];
-        RemoveGroupVehicle();
         result.thing = !scanner.AllowUnreachable
           ? GenClosestCrossMap.ClosestThing_Global_Reachable(pawn.Position,
             pawn.Map,
@@ -275,11 +273,13 @@ internal abstract class WorkGiverTestBase(VehicleGroup group)
       }
       else if (scanner.AllowUnreachable)
       {
-        result.things ??= Patch_JobGiver_Work_TryIssueJobPackage.AddSearchSet(
-          pawn.Map.listerThings.ThingsMatching(scanner.PotentialWorkThingRequest),
-          pawn,
-          scanner).ToList();
-        RemoveGroupVehicle();
+        result.things ??=
+        [
+          .. Patch_JobGiver_Work_TryIssueJobPackage.AddSearchSet(
+            pawn.Map.listerThings.ThingsMatching(scanner.PotentialWorkThingRequest),
+            pawn,
+            scanner)
+        ];
         result.thing = GenClosestCrossMap.ClosestThing_Global(pawn.Position, result.things, 99999f, Validator);
       }
       else
@@ -336,12 +336,6 @@ internal abstract class WorkGiverTestBase(VehicleGroup group)
     }
 
     return result;
-
-    // VehicleGroupのvehicleがスポーンしたことにより結果が変わるのを防ぐ
-    void RemoveGroupVehicle()
-    {
-      result.things?.Remove(vehicle);
-    }
 
     static bool PawnCanUseWorkGiver(Pawn pawn, WorkGiver giver)
     {
