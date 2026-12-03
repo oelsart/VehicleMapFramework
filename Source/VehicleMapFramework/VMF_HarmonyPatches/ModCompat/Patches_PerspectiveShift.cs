@@ -435,3 +435,30 @@ public static class Patch_Avatar_MouseOverJobTarget
   
   public static void Finalizer(FocusVehicleScope? __state) => __state?.Dispose();
 }
+
+[HarmonyPatchCategory(PatchCategories.PerspectiveShift)]
+[HarmonyPatch("PerspectiveShift.PSFishingUtility", "TryGetFishingSpot")]
+[PatchLevel(Level.Safe)]
+public static class Patch_PSFishingUtility_TryGetFishingSpot
+{
+  public static void Prefix(Pawn pawn, IntVec3 cell, ref VirtualTeleporter? __state)
+  {
+    var targetMap = pawn?.TargetInfo.Map;
+    if (targetMap is not null && pawn.Map != targetMap && pawn.TargetInfo.Cell == cell)
+    {
+      __state = new VirtualTeleporter(pawn, targetMap, setDepartMap: true);
+    }
+  }
+
+  public static void Finalizer(Pawn pawn, IntVec3 standCell, VirtualTeleporter? __state, bool __result)
+  {
+    if (__state is not null)
+    {
+      if (__result)
+      {
+        pawn.TargetInfo = new TargetInfo(standCell, pawn.Map);
+      }
+      __state.Value.Dispose();
+    }
+  }
+}
