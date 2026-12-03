@@ -103,7 +103,7 @@ public static class ModCompat
 
   internal static bool IsModActive(string id)
   {
-    return UnitTestDetector.IsTestingContext || ModsConfig.IsActive(id);
+    return UnitTestDetector.IsTestingContext || ModsConfig.IsActive(id) || ModsConfig.IsActive(id + ModMetaData.SteamModPostfix);
   }
 
   private static void LogError(Exception ex)
