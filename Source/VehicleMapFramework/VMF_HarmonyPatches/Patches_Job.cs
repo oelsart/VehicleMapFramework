@@ -42,11 +42,7 @@ public static class Patch_Pawn_JobTracker_StartJob
   [PatchLevel(Level.Safe)]
   public static void Prefix(Pawn_JobTracker __instance, Pawn ___pawn, int ___jobsGivenThisTick, Job newJob)
   {
-    if (newJob is { globalTarget.IsValid: false } && ___pawn.TargetInfo is { IsValid: true } targetInfo)
-    {
-      newJob.globalTarget = targetInfo;
-      ___pawn.RemoveTargetInfo();
-    }
+    JobAcrossMapsUtility.ImplyGlobalTarget(___pawn, newJob);
     
     if (___jobsGivenThisTick > 8 && newJob?.workGiverDef is { } workGiverDef)
     {
@@ -73,11 +69,7 @@ public static class Patch_Pawn_JobTracker_TryTakeOrderedJob
 {
   public static void Prefix(Pawn ___pawn, Job job)
   {
-    if (job is { globalTarget.IsValid: false } && ___pawn.TargetInfo is { IsValid: true } targetInfo)
-    {
-      job.globalTarget = targetInfo;
-      ___pawn.RemoveTargetInfo();
-    }
+    JobAcrossMapsUtility.ImplyGlobalTarget(___pawn, job);
   }
 }
 
@@ -270,15 +262,15 @@ public static class Patch_JobGiver_Work_TryIssueJobPackage
         foreach (var map2 in pawn.Map.BaseMapAndVehicleMaps(true))
         {
           pawn.VirtualMapTransfer(map2);
-          var things = scanner.PotentialWorkThingsGlobal(pawn)?.Where(t => t != null);
+          var things = scanner.PotentialWorkThingsGlobal(pawn)?.NonNull;
           if (things is not null)
           {
-            tmpThings.AddRange(things);
+            tmpThings.AddRangeUnique(things);
             shouldBeNull = false;
           }
         }
 
-        return shouldBeNull ? null : tmpThings.Distinct();
+        return shouldBeNull ? null : tmpThings;
       }
       finally
       {
@@ -297,7 +289,7 @@ public static class Patch_JobGiver_Work_TryIssueJobPackage
 
       using var _ = new VirtualTeleporter(pawn, thingMap, setDepartMap: true);
       var job = scanner.JobOnThing(pawn, t, forced);
-      if (job != null && JobAcrossMapsUtility.NeedWrapGotoDestMapJob(scanner, job) &&
+      if (job != null && JobAcrossMapsUtility.NeedWrapGotoDestMapJob(scanner) &&
           pawn.CanReach(t, scanner.PathEndMode, scanner.MaxPathDanger(pawn), false, false,
             TraverseMode.ByPawn, t.MapHeld, out var exitSpot, out var enterSpot, out var spotsQueue))
         job = JobAcrossMapsUtility.GotoDestMapJob(pawn, exitSpot, enterSpot, spotsQueue, job);

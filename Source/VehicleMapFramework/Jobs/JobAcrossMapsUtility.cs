@@ -53,6 +53,24 @@ public static class JobAcrossMapsUtility
     return nextJob;
   }
 
+  public static void ImplyGlobalTarget(Pawn pawn, Job job)
+  {
+    if (job is { globalTarget.IsValid: false })
+    {
+      if (pawn.TargetInfo is { IsValid: true } targetInfo)
+      {
+        job.globalTarget = targetInfo;
+        pawn.RemoveTargetInfo();
+        return;
+      }
+      var targetThing = job.targetA.Thing ?? job.targetB.Thing ?? job.targetC.Thing;
+      if (targetThing is not null)
+      {
+        job.globalTarget = targetThing;
+      }
+    }
+  }
+
   extension(Job job)
   {
     public Job SetSpotsToJobAcrossMaps(Pawn pawn, TargetInfo? exitSpot = null, TargetInfo? enterSpot = null,
