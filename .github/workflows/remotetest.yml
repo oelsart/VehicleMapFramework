@@ -130,13 +130,11 @@ jobs:
     - name: Build Vehicle Framework for testing
       run: |
           dotnet restore Vehicle-Framework/Source/Vehicles/Vehicles.sln \
-            /p:RefDir="$RimWorldDirectory/" \
-            /p:SkipPostBuild=true
+            /p:RefDir="$RimWorldDirectory/"
           dotnet build Vehicle-Framework/Source/Vehicles/Vehicles.sln \
             --configuration ReleaseTesting \
             --no-restore \
-            /p:RefDir="$RimWorldDirectory/" \
-            /p:SkipPostBuild=true
+            /p:RefDir="$RimWorldDirectory/"
           assemblies="Vehicle-Framework/1.7/Assemblies"
           for assembly in CoreLib.dll DevTools.dll SmashTools.dll Test_Vehicles.dll Vehicles.dll; do
             test -f "$assemblies/$assembly"
@@ -171,7 +169,22 @@ jobs:
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+          /p:SkipCopyToDev=true \
           /p:SkipPostBuild=true
+
+    - name: Stage Dev mod for remote tests
+      run: |
+        dev_mod="$GITHUB_WORKSPACE/VehicleMapFrameworkDev"
+        mkdir -p "$dev_mod"
+        for directory in 1.5 1.6 1.7 Common; do
+          mkdir -p "$dev_mod/$directory"
+          cp -a "$GITHUB_WORKSPACE/$directory/." "$dev_mod/$directory/"
+        done
+        mkdir -p "$dev_mod/About"
+        cp -a "$GITHUB_WORKSPACE/Dev/About/." "$dev_mod/About/"
+        cp "$GITHUB_WORKSPACE/Dev/LoadFolders.xml" "$dev_mod/LoadFolders.xml"
+        cp "$GITHUB_WORKSPACE/LICENSE" "$dev_mod/LICENSE"
+        cp "$GITHUB_WORKSPACE/LICENSE.VehicleFramework" "$dev_mod/LICENSE.VehicleFramework"
 
     - name: Build Test Assemblies
       run: |
@@ -192,11 +205,12 @@ jobs:
 
     - name: Build DevTools Test Adapter
       run: |
-        test_assemblies="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies"
+        test_assemblies="$GITHUB_WORKSPACE/VehicleMapFrameworkDev/Test/Assemblies"
         mkdir -p "$test_assemblies"
         dotnet build DevTools/DevTools.TestAdapter/DevTools.TestAdapter.csproj \
           --configuration Release \
           /p:OutDir="$test_assemblies/"
+        test -f "$test_assemblies/DevTools.TestAdapter.dll"
 
     - name: Configure RimWorld mods
       run: |
@@ -246,8 +260,8 @@ jobs:
     - name: Run Remote Tests
       run: |
         NUNITTEST="$GITHUB_WORKSPACE/${{ env.TestProject_Path }}/bin/Dev/net10.0/Test_NUnit.dll"
-        DEVTOOLSTEST="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies/Test_VehicleMapFramework.dll"
-        TEST_ASSEMBLIES="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies"
+        TEST_ASSEMBLIES="$GITHUB_WORKSPACE/VehicleMapFrameworkDev/Test/Assemblies"
+        DEVTOOLSTEST="$TEST_ASSEMBLIES/Test_VehicleMapFramework.dll"
         test -f "$NUNITTEST"
         test -f "$DEVTOOLSTEST"
         test -f "$TEST_ASSEMBLIES/DevTools.TestAdapter.dll"

@@ -88,8 +88,8 @@ jobs:
 
     - name: Build Vehicle Framework for DevRelease
       run: |
-        dotnet restore Vehicle-Framework/Source/Vehicles/Vehicles.sln /p:SkipPostBuild=true
-        dotnet build Vehicle-Framework/Source/Vehicles/Vehicles.sln --configuration ReleaseTesting --no-restore /p:SkipPostBuild=true
+        dotnet restore Vehicle-Framework/Source/Vehicles/Vehicles.sln
+        dotnet build Vehicle-Framework/Source/Vehicles/Vehicles.sln --configuration ReleaseTesting --no-restore
         $assemblies = "Vehicle-Framework/1.7/Assemblies"
         @("CoreLib.dll", "DevTools.dll", "SmashTools.dll", "Test_Vehicles.dll", "Vehicles.dll") | ForEach-Object {
           if (-not (Test-Path "$assemblies/$_")) { throw "Required Vehicle Framework assembly not found: $assemblies/$_" }
