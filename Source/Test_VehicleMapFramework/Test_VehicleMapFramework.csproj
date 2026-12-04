@@ -1,11 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>VehicleMapFramework.Test_DevTools</RootNamespace>
-    <OutDir>$(ModDir)..\VehicleMapFrameworkDev\Test\Assemblies\</OutDir>
+    <OutDir>$(ModDir)Test\Assemblies\</OutDir>
     <GenerateDependencyFile>true</GenerateDependencyFile>
-    <RunSettingsFilePath>..\..\.runsettings</RunSettingsFilePath>
+    <RunSettingsFilePath>$(ModDir).runsettings</RunSettingsFilePath>
     <Platforms>AnyCPU</Platforms>
-    <TestVFFolder Condition="'$(TestVFFolder)' == ''">$(VFFolder)</TestVFFolder>
+    <TestVFFolder Condition="'$(TestVFFolder)' == ''">$(ModDir)\..\Vehicle-Framework</TestVFFolder>
   </PropertyGroup>
   
   <ItemGroup>

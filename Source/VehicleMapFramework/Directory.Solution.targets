@@ -7,7 +7,7 @@
   <Target Name="CopyToDev"
           AfterTargets="Build"
           Condition="'$(Configuration)'=='Dev' and '$(SkipCopyToDev)' != 'true'">
-    <RemoveDir Directories="$(DevRoot)1.5;$(DevRoot)1.6;$(DevRoot)1.7;$(DevRoot)Common;$(DevRoot)About" />
+    <RemoveDir Directories="$(DevRoot)1.5;$(DevRoot)1.6;$(DevRoot)1.7;$(DevRoot)Common;$(DevRoot)About;$(DevRoot)Configs;$(DevRoot)Test" />
 
     <ItemGroup>
       <_DevCopy Include="$(ModRoot)1.5/**/*">
@@ -26,7 +26,13 @@
       <_DevCopy Include="$(ModRoot)Dev/About/**/*">
         <DestinationRoot>$(DevRoot)About</DestinationRoot>
       </_DevCopy>
-      <_DevCopy Include="$(ModRoot)Dev/LoadFolders.xml;$(ModRoot)LICENSE;$(ModRoot)LICENSE.VehicleFramework">
+      <_DevCopy Include="$(ModRoot)Configs/**/*">
+        <DestinationRoot>$(DevRoot)Configs</DestinationRoot>
+      </_DevCopy>
+      <_DevCopy Include="$(ModRoot)Test/**/*">
+        <DestinationRoot>$(DevRoot)Test</DestinationRoot>
+      </_DevCopy>
+      <_DevCopy Include="$(ModRoot)LoadFolders.xml;$(ModRoot)LICENSE;$(ModRoot)LICENSE.VehicleFramework">
         <DestinationRoot>$(DevRoot)</DestinationRoot>
       </_DevCopy>
     </ItemGroup>

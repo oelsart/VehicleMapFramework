@@ -33,6 +33,7 @@ bld/
 [Ll]og/
 [Ll]ogs/
 /1.7/**/*.dll
+/Test/Assemblies/
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/

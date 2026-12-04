@@ -144,12 +144,12 @@ jobs:
         cp -a "$RUNNER_TEMP/release-artifact/VehicleMapFramework/." "$mods_dir/VehicleMapFramework/"
         mkdir -p "$mods_dir/VehicleMapFramework/Configs"
         mkdir -p "$mods_dir/VehicleMapFramework/Test/Assemblies"
-        cp Dev/Configs/UnitTestConfig.xml "$mods_dir/VehicleMapFramework/Configs/UnitTestConfig.xml"
+        cp Configs/UnitTestConfig.xml "$mods_dir/VehicleMapFramework/Configs/UnitTestConfig.xml"
         test -f "$mods_dir/VehicleMapFramework/About/About.xml"
         ln -s "$GITHUB_WORKSPACE/Vehicle-Framework" "$mods_dir/Vehicle-Framework"
         test -f "$mods_dir/Vehicle-Framework/1.7/Assemblies/DevTools.dll"
         sed 's/oels\.vehiclemapframework\.dev/oels.vehiclemapframework/g' \
-          Dev/ModsConfig.xml > "$RUNNER_TEMP/ModsConfig.xml"
+          Test/ModsConfig.xml > "$RUNNER_TEMP/ModsConfig.xml"
 
         config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
         config_dir="$config_home/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Config"
@@ -161,7 +161,7 @@ jobs:
         test -d "$mods_dir/2009463077"
         test -f "$mods_dir/Vehicle-Framework/About/About.xml"
 
-    - name: Build Vehicle Map Framework Release test assemblies
+    - name: Stage Vehicle Map Framework Release test assemblies
       run: |
         test_assemblies="$RimWorldDirectory/Mods/VehicleMapFramework/Test/Assemblies"
         workshop_vf_folder="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
@@ -172,21 +172,7 @@ jobs:
         for assembly in DevTools.dll Test_Vehicles.dll; do
           test -f "$test_vf_folder/1.7/Assemblies/$assembly"
         done
-        dotnet restore Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
-          /p:Configuration=ReleaseTesting \
-          /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
-          /p:VFFolder="$workshop_vf_folder" \
-          /p:TestVFFolder="$test_vf_folder"
-        dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
-          --configuration ReleaseTesting \
-          --no-restore \
-          /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
-          /p:VFFolder="$workshop_vf_folder" \
-          /p:TestVFFolder="$test_vf_folder" \
-          /p:SkipPostBuild=true
-        cp -a "$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies/." "$test_assemblies/"
+        cp -a "$GITHUB_WORKSPACE/Test/Assemblies/." "$test_assemblies/"
         test -f "$test_assemblies/Test_VehicleMapFramework.dll"
 
     - name: Build DevTools Test Adapter

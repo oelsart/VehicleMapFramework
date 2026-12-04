@@ -22,6 +22,7 @@
   </Project>
   <Project Path="../Test_VehicleMapFramework/Test_VehicleMapFramework.csproj">
     <Build Solution="Debug|Any CPU" Project="false" />
+    <Build Solution="Dev|Any CPU" Project="true" />
     <Build Solution="ReleaseTesting|Any CPU" Project="true" />
     <Build Solution="Release|Any CPU" Project="false" />
   </Project>

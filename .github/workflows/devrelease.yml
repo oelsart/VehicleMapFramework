@@ -114,22 +114,10 @@ jobs:
           /p:VFFolder="$workshop_vf_folder" \
           /p:TestVFFolder="$vf_folder"
 
-        dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
-          --configuration Dev --no-restore \
-          /p:CIBuild=true \
-          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
-          /p:VFFolder="$workshop_vf_folder" \
-          /p:TestVFFolder="$vf_folder"
-
-        test -f ../VehicleMapFrameworkDev/Test/Assemblies/Test_VehicleMapFramework.dll
+        test -f Test/Assemblies/Test_VehicleMapFramework.dll
     
     - name: Move dev folder
       run: mv ../VehicleMapFrameworkDev VehicleMapFrameworkDev
-
-    - name: Stage Dev test configs
-      run: |
-        mkdir -p VehicleMapFrameworkDev/Configs
-        cp -a Dev/Configs/. VehicleMapFrameworkDev/Configs/
 
     - name: Upload build artifacts
       uses: actions/upload-artifact@v7
@@ -141,6 +129,7 @@ jobs:
           VehicleMapFrameworkDev/1.7
           VehicleMapFrameworkDev/About
           VehicleMapFrameworkDev/Configs
+          VehicleMapFrameworkDev/Test
           VehicleMapFrameworkDev/Common
           VehicleMapFrameworkDev/2022.3
           VehicleMapFrameworkDev/LICENSE
@@ -177,7 +166,7 @@ jobs:
         config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
         config_dir="$config_home/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Config"
         mkdir -p "$config_dir"
-        cp "$GITHUB_WORKSPACE/Dev/ModsConfig.xml" "$config_dir/ModsConfig.xml"
+        cp "$GITHUB_WORKSPACE/Test/ModsConfig.xml" "$config_dir/ModsConfig.xml"
 
     - name: Configure Linux test runsettings
       run: |

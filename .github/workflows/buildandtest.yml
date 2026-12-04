@@ -142,25 +142,12 @@ jobs:
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
           /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
-        dotnet restore Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
-          /p:CIBuild=true \
-          /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
-          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
         dotnet build ${{ env.Solution_Path }} --configuration Dev --no-restore \
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
           /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
           /p:SkipCopyToDev=true \
-          /p:SkipPostBuild=true
-        dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
-          --configuration Dev \
-          --no-restore \
-          /p:CIBuild=true \
-          /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
-          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
           /p:SkipPostBuild=true
 
     - name: Stage Dev mod for remote tests
@@ -173,8 +160,9 @@ jobs:
         done
         mkdir -p "$dev_mod/About"
         cp -a "$GITHUB_WORKSPACE/Dev/About/." "$dev_mod/About/"
-        cp -a "$GITHUB_WORKSPACE/Dev/Configs/." "$dev_mod/Configs/"
-        cp "$GITHUB_WORKSPACE/Dev/LoadFolders.xml" "$dev_mod/LoadFolders.xml"
+        cp -a "$GITHUB_WORKSPACE/Configs/." "$dev_mod/Configs/"
+        cp -a "$GITHUB_WORKSPACE/Test/." "$dev_mod/Test/"
+        cp "$GITHUB_WORKSPACE/LoadFolders.xml" "$dev_mod/LoadFolders.xml"
         cp "$GITHUB_WORKSPACE/LICENSE" "$dev_mod/LICENSE"
         cp "$GITHUB_WORKSPACE/LICENSE.VehicleFramework" "$dev_mod/LICENSE.VehicleFramework"
 
@@ -206,7 +194,7 @@ jobs:
         config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
         config_dir="$config_home/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Config"
         mkdir -p "$config_dir"
-        cp "$GITHUB_WORKSPACE/Dev/ModsConfig.xml" "$config_dir/ModsConfig.xml"
+        cp "$GITHUB_WORKSPACE/Test/ModsConfig.xml" "$config_dir/ModsConfig.xml"
 
     - name: Configure Linux test runsettings
       run: |
