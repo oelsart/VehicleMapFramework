@@ -114,7 +114,7 @@ jobs:
         name: DevReleaseVehicleFrameworkAssemblies
         path: Vehicle-Framework/1.7/Assemblies
         
-    - name: Restore Cache
+    - name: Restore Workshop cache
       id: cache-steam
       uses: actions/cache/restore@v6
       with:
@@ -125,14 +125,16 @@ jobs:
         enableCrossOsArchive: true
         
     - name: Install SteamCMD
-      if: steps.cache-steam.outputs.cache-hit != 'true'
       shell: pwsh
       run: |
         $steamRoot = Join-Path $env:GITHUB_WORKSPACE 'Steam'
-        New-Item -ItemType Directory -Force -Path $steamRoot | Out-Null
-        Invoke-WebRequest -Uri 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile (Join-Path $steamRoot 'steamcmd.zip')
-        Expand-Archive -Path (Join-Path $steamRoot 'steamcmd.zip') -DestinationPath $steamRoot -Force
-        Remove-Item (Join-Path $steamRoot 'steamcmd.zip')
+        $steamCmdPath = Join-Path $steamRoot 'steamcmd.exe'
+        if (-not (Test-Path -LiteralPath $steamCmdPath -PathType Leaf)) {
+          New-Item -ItemType Directory -Force -Path $steamRoot | Out-Null
+          Invoke-WebRequest -Uri 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile (Join-Path $steamRoot 'steamcmd.zip')
+          Expand-Archive -Path (Join-Path $steamRoot 'steamcmd.zip') -DestinationPath $steamRoot -Force
+          Remove-Item (Join-Path $steamRoot 'steamcmd.zip')
+        }
 
     - name: Download build dependencies
       shell: pwsh
@@ -150,7 +152,25 @@ jobs:
           -WorkshopRoot $workshopRoot `
           -AppId 294100 `
           -ModIds $modIds
+        $relativePaths = @(Get-ChildItem -LiteralPath $workshopRoot -File -Recurse |
+          ForEach-Object { [IO.Path]::GetRelativePath($workshopRoot, $_.FullName).Replace('\', '/') })
+        [Array]::Sort($relativePaths, [StringComparer]::Ordinal)
+        $fileHashes = foreach ($relativePath in $relativePaths) {
+          $filePath = Join-Path $workshopRoot $relativePath
+          "$relativePath $((Get-FileHash -LiteralPath $filePath -Algorithm SHA256).Hash.ToLowerInvariant())"
+        }
+        $modsHash = [Convert]::ToHexString(
+          [Security.Cryptography.SHA256]::HashData(
+            [Text.Encoding]::UTF8.GetBytes(($fileHashes -join "`n")))).ToLowerInvariant()
+        "MODS_HASH=$modsHash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
         "STEAM_WORKSHOP_ROOT=$workshopRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+    - name: Save Workshop cache
+      uses: actions/cache/save@v6
+      with:
+        path: ./Steam
+        key: steamcmd-${{ env.MODS_HASH }}
+        enableCrossOsArchive: true
 
     - name: Install .NET
       uses: actions/setup-dotnet@v6
@@ -273,11 +293,22 @@ jobs:
           fi
           echo "MOD_IDS=${mod_ids[*]}" >> "$GITHUB_ENV"
 
+      - name: Restore Workshop cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/Steam
+          key: steamcmd-initial
+          restore-keys: |
+            steamcmd-
+          enableCrossOsArchive: true
+
       - name: Install SteamCMD
         run: |
           mkdir -p ~/Steam
-          cd ~/Steam
-          curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar zxvf -
+          if [[ ! -x ~/Steam/steamcmd.sh ]]; then
+            cd ~/Steam
+            curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar zxvf -
+          fi
 
       - name: Download build dependencies
         run: |

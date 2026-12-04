@@ -62,13 +62,15 @@ jobs:
         key: steamcmd-initial
         restore-keys: |
           steamcmd-
+        enableCrossOsArchive: true
 
     - name: Install SteamCMD
-      if: steps.cache-steam.outputs.cache-hit != 'true'
       run: |
         mkdir -p ~/Steam
-        cd ~/Steam
-        curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar zxvf -
+        if [[ ! -x ~/Steam/steamcmd.sh ]]; then
+          cd ~/Steam
+          curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar zxvf -
+        fi
 
     - name: Download Workshop Mods
       run: |
@@ -81,7 +83,13 @@ jobs:
 
     - name: Generate Content Hash
       run: |
-        MODS_HASH=$(find ~/Steam/steamapps/workshop/content/294100 -type f -print0 | sort -z | xargs -0 sha1sum | sha1sum | awk '{print $1}')
+        workshop_root="$HOME/Steam/steamapps/workshop/content/294100"
+        file_hashes=$(find "$workshop_root" -type f -printf '%P\n' |
+          LC_ALL=C sort |
+          while IFS= read -r relative_path; do
+            printf '%s %s\n' "$relative_path" "$(sha256sum "$workshop_root/$relative_path" | cut -d' ' -f1)"
+          done)
+        MODS_HASH=$(printf '%s' "$file_hashes" | sha256sum | awk '{print $1}')
         echo "MODS_HASH=$MODS_HASH" >> "$GITHUB_ENV"
 
     - name: Save Cache
