@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using Verse;
 
 namespace VehicleMapFramework.VMF_HarmonyPatches;
 
@@ -21,8 +22,13 @@ public static class Patch_CageUtility_IsCaptiveOf
 {
   public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
-    return instructions.MethodReplacer(CachedMethodInfo.g_Thing_MapHeld, CachedMethodInfo.m_DepartMapOrPawnMapHeld);
+    return instructions
+      .MethodReplacer(
+        (CachedMethodInfo.g_Thing_MapHeld, CachedMethodInfo.m_DepartMapOrPawnMapHeld),
+        (CachedMethodInfo.g_Thing_PositionHeld, ((Delegate)DepartPositionOrPositionHeld).Method));
   }
+
+  private static IntVec3 DepartPositionOrPositionHeld(Pawn pawn) => pawn.DepartPosition ?? pawn.PositionHeld;
 }
 
 [HarmonyPatchCategory(PatchCategories.AnimalCages)]

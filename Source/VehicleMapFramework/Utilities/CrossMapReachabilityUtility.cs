@@ -64,9 +64,9 @@ public static class CrossMapReachabilityUtility
       set => pawn?.DepartPositionField = value;
     }
 
-    public Map DepartMapOrPawnMap => pawn.DepartMap ?? pawn.Map;
+    public Map DepartMapOrMap => pawn.DepartMap ?? pawn.Map;
 
-    public Map DepartMapOrPawnMapHeld => pawn.DepartMap ?? pawn.MapHeld;
+    public Map DepartMapOrMapHeld => pawn.DepartMap ?? pawn.MapHeld;
 
     public bool CanReach(LocalTargetInfo dest3, PathEndMode peMode, Danger maxDanger, bool canBashDoors,
       bool canBashFences, TraverseMode mode, Map destMap)

@@ -603,6 +603,7 @@ public static class Patch_GenView_ShouldSpawnMotesAt
   public static void Postfix(IntVec3 loc, Map map, ref bool __result)
   {
     __result = __result || map.IsVehicleMap &&
-      map.BaseMapOrCaravan == Find.CurrentMap.BaseMapOrCaravan && loc.InBounds(map);
+      map.BaseMapOrCaravan == Find.CurrentMap.BaseMapOrCaravan &&
+      (loc.InBounds(map) || loc.ToVehicleMapCoord(map).InBounds(map));
   }
 }

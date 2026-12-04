@@ -42,11 +42,7 @@ public static class Patch_Pawn_JobTracker_StartJob
   [PatchLevel(Level.Safe)]
   public static void Prefix(Pawn_JobTracker __instance, Pawn ___pawn, int ___jobsGivenThisTick, Job newJob)
   {
-    if (newJob is { globalTarget.IsValid: false } && ___pawn.TargetInfo is { IsValid: true } targetInfo)
-    {
-      newJob.globalTarget = targetInfo;
-      ___pawn.RemoveTargetInfo();
-    }
+    JobAcrossMapsUtility.ImplyGlobalTarget(___pawn, newJob);
     
     if (___jobsGivenThisTick > 8 && newJob?.workGiverDef is { } workGiverDef)
     {
@@ -73,11 +69,7 @@ public static class Patch_Pawn_JobTracker_TryTakeOrderedJob
 {
   public static void Prefix(Pawn ___pawn, Job job)
   {
-    if (job is { globalTarget.IsValid: false } && ___pawn.TargetInfo is { IsValid: true } targetInfo)
-    {
-      job.globalTarget = targetInfo;
-      ___pawn.RemoveTargetInfo();
-    }
+    JobAcrossMapsUtility.ImplyGlobalTarget(___pawn, job);
   }
 }
 
@@ -270,15 +262,15 @@ public static class Patch_JobGiver_Work_TryIssueJobPackage
         foreach (var map2 in pawn.Map.BaseMapAndVehicleMaps(true))
         {
           pawn.VirtualMapTransfer(map2);
-          var things = scanner.PotentialWorkThingsGlobal(pawn)?.Where(t => t != null);
+          var things = scanner.PotentialWorkThingsGlobal(pawn)?.NonNull;
           if (things is not null)
           {
-            tmpThings.AddRange(things);
+            tmpThings.AddRangeUnique(things);
             shouldBeNull = false;
           }
         }
 
-        return shouldBeNull ? null : tmpThings.Distinct();
+        return shouldBeNull ? null : tmpThings;
       }
       finally
       {
@@ -297,7 +289,7 @@ public static class Patch_JobGiver_Work_TryIssueJobPackage
 
       using var _ = new VirtualTeleporter(pawn, thingMap, setDepartMap: true);
       var job = scanner.JobOnThing(pawn, t, forced);
-      if (job != null && JobAcrossMapsUtility.NeedWrapGotoDestMapJob(scanner, job) &&
+      if (job != null && JobAcrossMapsUtility.NeedWrapGotoDestMapJob(scanner) &&
           pawn.CanReach(t, scanner.PathEndMode, scanner.MaxPathDanger(pawn), false, false,
             TraverseMode.ByPawn, t.MapHeld, out var exitSpot, out var enterSpot, out var spotsQueue))
         job = JobAcrossMapsUtility.GotoDestMapJob(pawn, exitSpot, enterSpot, spotsQueue, job);
@@ -762,8 +754,8 @@ public static class Patch_ItemAvailability_ThingsAvailableAnywhere
 [HarmonyPatch(typeof(GenClosest), nameof(GenClosest.ClosestThingReachable))]
 public static class Patch_GenClosest_ClosestThingReachable
 {
-  public static bool forceCrossMap;
-  
+  public static bool ForceCrossMap { private get; set; }
+
   [HarmonyReversePatch(HarmonyReversePatchType.Snapshot)]
   [PatchLevel(Level.Mandatory)]
   [MethodImpl(MethodImplOptions.NoInlining)] //リバースパッチはインライン化させないほうがいい。これ豆な
@@ -794,7 +786,7 @@ public static class Patch_GenClosest_ClosestThingReachable
     if (!map.CrossMapContext || traverseParams.pawn is not { } pawn) return;
 
     // 非プレイヤーポーンが車両マップの椅子に座ろうとすることなどの防止
-    if (!forceCrossMap && pawn is { Faction.IsPlayer: false }) return;
+    if (!ForceCrossMap && pawn is { Faction.IsPlayer: false }) return;
     customGlobalSearchSet = customGlobalSearchSet?.Where(t => t.Map != map);
     __result ??= GenClosestCrossMap.ClosestThingReachable(root, map, thingReq, peMode, traverseParams, maxDistance,
       validator, customGlobalSearchSet, searchRegionsMin, searchRegionsMax, forceAllowGlobalSearch,
@@ -1071,11 +1063,13 @@ public static class Patch_ToilFailConditions_SelfAndParentsDespawnedOrNull
 [HarmonyPatch(typeof(ForbidUtility), nameof(ForbidUtility.IsForbidden))]
 public static class Patch_ForbidUtility_IsForbidden
 {
+  [ThreadStatic] private static bool working;
+  
   [HarmonyPatch([typeof(IntVec3), typeof(Pawn)])]
   [PatchLevel(Level.Safe)]
   public static bool Prefix(IntVec3 c, Pawn pawn, ref bool __result)
   {
-    if (pawn.CurJob is not { } curJob)
+    if (working || pawn.CurJob is not { } curJob)
       return true;
 
     var targetMap = curJob.targetA.IsValid && c == curJob.targetA.Cell ? curJob.targetA.Thing?.MapHeld : null;
@@ -1101,6 +1095,12 @@ public static class Patch_ForbidUtility_IsForbidden
       .SetOperandAndAdvance(CachedMethodInfo.m_CrossMapIsForbidden1)
       .InstructionEnumeration();
   }
+
+  public readonly struct PrefixDisabler : IDisposable
+  {
+    public PrefixDisabler() => working = true;
+    void IDisposable.Dispose() => working = false;
+  }
 }
 
 [HarmonyPatch(typeof(ForbidUtility), nameof(ForbidUtility.InAllowedArea))]
@@ -1119,7 +1119,7 @@ public static class Patch_ForbidUtility_InAllowedArea
       var cell = c.ToBaseMapCoord(vehicle);
       if (cell.InBounds(vehicle.Map))
       {
-        using var _ = new VirtualTeleporter(forPawn, vehicle.Map);
+        using var _ = new VirtualTeleporter(forPawn, vehicle.Map, setDepartMap: true);
         __result = InAllowedArea(cell);
       }
     }

@@ -2,6 +2,7 @@
 using AchtungMod;
 using HarmonyLib;
 using RimWorld;
+using RimWorld.Planet;
 using UnityEngine;
 using Verse;
 using Verse.AI;
@@ -31,7 +32,6 @@ public static class Patch_Colonist_UpdateOrderPos
   public static bool Prefix(Colonist __instance, ref Vector3 pos, Predicate<IntVec3> cellValidator,
     ref IntVec3 __result)
   {
-    __instance.pawn.TargetMap = __instance.pawn.Map;
     if (Find.TickManager.TicksGame != lastCachedTick)
     {
       tmpDestMaps.Clear();
@@ -39,7 +39,7 @@ public static class Patch_Colonist_UpdateOrderPos
     }
 
     if (pos.TryGetVehicleMap(Find.CurrentMap, out var vehicle, VehicleMapFlag.None) ||
-        __instance.pawn.MapHeld.IsNonFocusedVehicleMapOf(out _))
+        __instance.pawn.MapHeld.IsNonFocusedVehicleMap)
     {
       __result = __instance.UpdateOrderPosOnVehicle(pos, cellValidator, vehicle);
       return false;
@@ -54,7 +54,7 @@ public static class Patch_Colonist_UpdateOrderPos
     IntVec3 destCell;
     IntVec3 destCellOnBaseMap;
     Map destMap;
-    if (vehicle != null)
+    if (vehicle is not null)
     {
       destCellOnBaseMap = pos.ToIntVec3();
       destCell = pos.ToVehicleMapCoord(vehicle).ToIntVec3();
@@ -70,12 +70,8 @@ public static class Patch_Colonist_UpdateOrderPos
 
     if (AchtungLoader.IsSameSpotInstalled)
     {
-      if (destCell.Standable(destMap) && (cellValidator?.Invoke(destCell) ?? true) && colonist.pawn.CanReach(destCell,
-            PathEndMode.OnCell,
-            Danger.Deadly,
-            false,
-            false,
-            TraverseMode.ByPawn,
+      if (destCell.Standable(destMap) && (cellValidator?.Invoke(destCell) ?? true) &&
+          colonist.pawn.CanReach(destCell, PathEndMode.OnCell, Danger.Deadly, false, false, TraverseMode.ByPawn,
             destMap))
       {
         colonist.designation = destCell;
@@ -146,16 +142,9 @@ public static class Patch_Tools_OrderTo
   public static bool Prefix(Pawn pawn, int x, int z)
   {
     var cell = new IntVec3(x, 0, z);
-    if (pawn.TryGetTargetMap(out var map) && pawn.MapHeld != map && pawn.CanReach(cell,
-          PathEndMode.OnCell,
-          Danger.Deadly,
-          false,
-          false,
-          TraverseMode.ByPawn,
-          map,
-          out var exitSpot,
-          out var enterSpot,
-          out var spotsQueue))
+    if (pawn.TryGetTargetMap(out var map) && (pawn.MapHeld != map || map.IsVehicleMap) &&
+        pawn.CanReach(cell, PathEndMode.OnCell, Danger.Deadly, false, false, TraverseMode.ByPawn, map,
+          out var exitSpot, out var enterSpot, out var spotsQueue))
     {
       OrderTo(pawn, cell, map, exitSpot, enterSpot, spotsQueue);
       return false;
@@ -171,6 +160,8 @@ public static class Patch_Tools_OrderTo
       .SetSpotsToJobAcrossMaps(pawn, exitSpot, enterSpot, spotsQueue);
     job.playerForced = true;
     job.collideWithPawns = false;
+    job.globalTarget = new GlobalTargetInfo(cell, map);
+    pawn.RemoveTargetInfo();
     var baseMap = pawn.BaseMap();
     if (map == baseMap && baseMap.exitMapGrid.IsExitCell(cell))
       job.exitMapOnArrival = true;

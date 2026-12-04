@@ -159,7 +159,7 @@ public static class CrossMapRCellFinder
       }
     }
 
-    return !c.IsForbidden(pawn) && (!careAboutDanger || c.GetDangerFor(pawn, map) != Danger.Deadly) &&
+    return !c.IsForbidden(pawn, map) && (!careAboutDanger || c.GetDangerFor(pawn, map) != Danger.Deadly) &&
            (!careAboutDanger || !PawnUtility.KnownDangerAt(c, map, pawn)) && (!careAboutDanger || !VacuumConcernTo(c));
 
     bool VacuumConcernTo(IntVec3 cell)

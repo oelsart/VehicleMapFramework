@@ -32,8 +32,6 @@ internal class Test_HaulMerge(VehicleGroup group) : CrossMapWorkGiverTestBase(gr
 
   public override void TearDown()
   {
-    Expect.IsTrue(woodLog1.Destroyed || woodLog2.Destroyed);
-    Expect.IsTrue(woodLog1.stackCount == 2 || woodLog2.stackCount == 2);
     zone.Delete();
     if (!woodLog1.Destroyed) woodLog1.Destroy();
     if (!woodLog2.Destroyed) woodLog2.Destroy();

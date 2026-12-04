@@ -22,9 +22,9 @@ internal static class Patches_SmarterConstruction
 [PatchLevel(Level.Sensitive)]
 public static class Patch_Patch_WorkGiver_Scanner_GetPriority_PriorityPostfix
 {
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+  public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
-    var codes = instructions.ToList();
+    var codes = instructions as List<CodeInstruction> ?? [.. instructions];
     var m_DistanceTo = ((Delegate)IntVec3Utility.DistanceTo).Method;
     var pos = codes.FindIndex(c => c.opcode == OpCodes.Call && c.OperandIs(m_DistanceTo)) - 1;
     codes[pos].operand = CachedMethodInfo.m_CellOnBaseMap_TargetInfo;
@@ -41,14 +41,10 @@ public static class Patch_CustomGenClosest_ClosestThing_Global_Reachable_Custom
 {
   private static IEnumerable<MethodBase> TargetMethods()
   {
-    var type = GenTypes.GetTypeInAnyAssembly("SmarterConstruction.Patches.CustomGenClosest", "SmarterConstruction.Patches");
-    return AccessTools.InnerTypes(type).SelectMany(t => t.GetDeclaredMethods())
-      .Where(m =>
-      {
-        if (!m.Name.Contains("<ClosestThing_Global_Reachable_Custom>")) return false;
-        return PatchHelper.ReadMethodBodyWrapper(m).Any(i =>
-          CachedMethodInfo.g_Thing_Position.Equals(i.Value));
-      });
+    var type = GenTypes.GetTypeInAnyAssembly("SmarterConstruction.Patches.CustomGenClosest",
+      "SmarterConstruction.Patches");
+    return AccessTools.InnerTypes(type).SelectMany(t => t.GetDeclaredMethods()).Where(m =>
+      m.Name.Contains("<ClosestThing_Global_Reachable_Custom>") && m.CallsMethod(CachedMethodInfo.g_Thing_Position));
   }
 
   public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -66,8 +62,8 @@ public static class Patch_WalkabilityHandler_Walkable
   {
     if (!__result)
     {
-      var inBounds = loc.InBounds(___map);
-      if (inBounds && loc.GetEdifice(___map) is VehicleStructure || !inBounds)
+      if (loc.InBounds(___map) &&
+          (loc.GetEdifice(___map) is VehicleStructure || loc.GetTerrain(___map) == VMF_DefOf.VMF_ImpassableFloor))
       {
         __result = true;
       }

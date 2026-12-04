@@ -24,7 +24,7 @@
     <DebugType>embedded</DebugType>
     <DebugSymbols>true</DebugSymbols>
 	
-	<implicitUsings>true</implicitUsings>
+	  <implicitUsings>true</implicitUsings>
 
     <ModDir>$(MSBuildThisFileDirectory)\..\</ModDir>
     <RefDir>$(ModDir)..\..\</RefDir>
@@ -81,6 +81,11 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Dev|AnyCPU'">
     <Optimize>true</Optimize>
     <DefineConstants>UNITY_ASSERTIONS</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'DevRelease|AnyCPU'">
+    <Optimize>true</Optimize>
+    <DefineConstants>DEV</DefineConstants>
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">

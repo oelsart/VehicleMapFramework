@@ -547,7 +547,7 @@ public static class Patch_FloatMenuOptionProvider_WorkGivers_GetWorkGiverOption
 
     if (pawn.CanReach(target, PathEndMode.Touch, Danger.Deadly, false, false, TraverseMode.ByPawn, context.map))
     {
-      __state = new VirtualTeleporter(pawn, context.map, target.Cell);
+      __state = new VirtualTeleporter(pawn, context.map, setDepartMap: true);
     }
   }
 
@@ -570,4 +570,20 @@ public static class Patch_FloatMenuOptionProvider_WorkGivers_GetWorkGiverOption
                         __result.action;
     }
   }
+}
+
+[HarmonyPatch(typeof(FloatMenuOptionProvider_FromZone), nameof(FloatMenuOptionProvider_FromZone.GetOptions))]
+[PatchLevel(Level.Safe)]
+public static class Patch_FloatMenuOptionProvider_FromZone_GetOptions
+{
+  public static void Prefix(FloatMenuContext context, ref VirtualTeleporter? __state)
+  {
+    if (context.ClickedZone is { } zone && context.FirstSelectedPawn is { } pawn &&
+        !JobAcrossMapsUtility.NoNeedVirtualMapTransfer(pawn.Map, zone.Map, null))
+    {
+      __state = new VirtualTeleporter(pawn, zone.Map, setDepartMap: true);
+    }
+  }
+
+  public static void Finalizer(VirtualTeleporter? __state) => __state?.Dispose();
 }

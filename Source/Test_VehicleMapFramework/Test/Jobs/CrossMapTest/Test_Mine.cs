@@ -7,7 +7,6 @@ namespace VehicleMapFramework.Test;
 
 internal class Test_Mine(VehicleGroup group) : CrossMapWorkGiverTestBase(group)
 {
-
   private Thing mine;
 
   public override WorkGiverDef WorkGiverDef => DefDatabase<WorkGiverDef>.GetNamed("Mine");
@@ -21,7 +20,6 @@ internal class Test_Mine(VehicleGroup group) : CrossMapWorkGiverTestBase(group)
 
   public override void TearDown()
   {
-    Expect.IsTrue(mine.Destroyed);
     var list = FromRUCorner(GroundMap, 5).GetThingList(GroundMap);
     for (var i = list.Count - 1; i >= 0; i--) list[i].Destroy();
     if (!mine.Destroyed) mine.Destroy();

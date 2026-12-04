@@ -5,7 +5,7 @@ using Verse.AI;
 
 namespace VehicleMapFramework;
 
-public class KidnapToMapVehiclesAIUtility
+public static class KidnapToMapVehiclesAIUtility
 {
   public static bool TryFindGoodKidnapVictim(Pawn kidnapper, float maxDist, out Pawn victim, out TargetInfo to, List<Thing> disallowed = null)
   {
@@ -16,11 +16,11 @@ public class KidnapToMapVehiclesAIUtility
       return false;
     }
 
-    Patch_GenClosest_ClosestThingReachable.forceCrossMap = true;
+    Patch_GenClosest_ClosestThingReachable.ForceCrossMap = true;
     victim = (Pawn)GenClosest.ClosestThingReachable(kidnapper.Position, kidnapper.Map,
       ThingRequest.ForGroup(ThingRequestGroup.Pawn), PathEndMode.OnCell,
       TraverseParms.For(kidnapper, Danger.Some, TraverseMode.NoPassClosedDoors), maxDist, Validator);
-    Patch_GenClosest_ClosestThingReachable.forceCrossMap = false;
+    Patch_GenClosest_ClosestThingReachable.ForceCrossMap = false;
     if (victim is null)
     {
       to = TargetInfo.Invalid;

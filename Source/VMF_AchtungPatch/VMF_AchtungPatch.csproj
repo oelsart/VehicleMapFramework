@@ -8,7 +8,7 @@
 
   <ItemGroup>
     <Reference Include="Achtung">
-      <HintPath>$(SteamWorkshopRoot)\730936602\1.6\Assemblies\Achtung.dll</HintPath>
+      <HintPath>$(SteamWorkshopRoot)\730936602\1.7\Assemblies\Achtung.dll</HintPath>
       <Private>False</Private>
     </Reference>
   </ItemGroup>
@@ -34,11 +34,12 @@
 
   <!-- Manual Patches -->
   <ItemGroup>
-    <ProjectReference Include="..\..\ManualHarmony\ManualHarmony.Runtime\ManualHarmony.Runtime.csproj" />
+    <ProjectReference Include="..\..\ManualHarmony\ManualHarmony.Runtime\ManualHarmony.Runtime.csproj" PrivateAssets="all"/>
     <ProjectReference
       Include="..\..\ManualHarmony\ManualHarmony\ManualHarmony.csproj"
       OutputItemType="Analyzer"
-      ReferenceOutputAssembly="false" />
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all" />
     <CompilerVisibleProperty Include="ManualHarmony_GeneratedNamespace" />
     <CompilerVisibleProperty Include="ManualHarmony_GeneratedClassName" />
   </ItemGroup>

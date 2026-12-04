@@ -621,13 +621,16 @@ public static class VehicleMapUtility
     {
       get
       {
-        if (!thing.IsOnVehicleMapOf(out var vehicle)) return thing.Position;
-        var component = MapComponentCache<VehiclePawnWithMapCache>.GetComponent(thing.Map);
+        var pawn = thing as Pawn;
+        var thingMap = pawn?.DepartMap ?? thing.Map;
+        if (!thingMap.IsVehicleMapOf(out var vehicle)) return pawn?.DepartPosition ?? thing.Position;
+        var component = MapComponentCache<VehiclePawnWithMapCache>.GetComponent(thingMap);
         if (component.cachedPosOnBaseMap.TryGetValue(thing, out var pos))
         {
           return pos;
         }
-        pos = thing.Position.ToBaseMapCoord(vehicle);
+        
+        pos = (pawn?.DepartPosition ?? thing.Position).ToBaseMapCoord(vehicle);
         component.cachedPosOnBaseMap[thing] = pos;
         return pos;
       }
@@ -637,13 +640,16 @@ public static class VehicleMapUtility
     {
       get
       {
-        if (!thing.IsOnVehicleMapOf(out var vehicle) || !vehicle.Spawned) return thing.Position;
-        var component = MapComponentCache<VehiclePawnWithMapCache>.GetComponent(thing.Map);
+        var pawn = thing as Pawn;
+        var thingMap = pawn?.DepartMap ?? thing.Map;
+        if (!thingMap.IsVehicleMapOf(out var vehicle) || !vehicle.Spawned) return pawn?.DepartPosition ?? thing.Position;
+        var component = MapComponentCache<VehiclePawnWithMapCache>.GetComponent(thingMap);
         if (component.cachedPosOnBaseMap.TryGetValue(thing, out var pos))
         {
           return pos;
         }
-        pos = thing.Position.ToBaseMapCoord(vehicle);
+        
+        pos = (pawn?.DepartPosition ?? thing.Position).ToBaseMapCoord(vehicle);
         component.cachedPosOnBaseMap[thing] = pos;
         return pos;
       }

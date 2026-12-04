@@ -35,7 +35,10 @@ internal abstract class CrossMapWorkGiverTestBase(VehicleGroup group)
     Assert.IsNotNull(result.job, result.ToString());
     Pawn.jobs.StartJob(result.job, JobCondition.InterruptForced);
     Expect.AreEqual(result.job.NextJobOrMe.def, Pawn.NextJobOrCurJob.def, $"job interrupted\n{result}\nbut curjob: {Pawn.NextJobOrCurJob}");
-    yield return Pawn.WaitUntilIdle();
+    using (new TimeSpeedScope(TimeSpeed.Ultrafast))
+    {
+      yield return Pawn.WaitJob(JobDefOf.Wait, 450, waitJobType: WaitJobType.DoesntStartJob);
+    }
   }
 
   [TearDown]
