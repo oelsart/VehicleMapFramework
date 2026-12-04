@@ -12,6 +12,7 @@ on:
       - 'v*'
 
 permissions:
+  checks: write
   contents: write
   packages: read
 
@@ -80,6 +81,25 @@ jobs:
           /p:SkipPostBuild=true
         if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
 
+        $testAssemblies = Join-Path $env:RUNNER_TEMP 'VehicleMapFrameworkReleaseTestAssemblies'
+        New-Item -ItemType Directory -Force -Path $testAssemblies | Out-Null
+        dotnet restore Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj `
+          /p:CIBuild=true `
+          /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
+          /p:VFFolder="$env:STEAM_WORKSHOP_ROOT/$env:VEHICLE_FRAMEWORK_WORKSHOP_ID"
+        if ($LASTEXITCODE -ne 0) { throw 'Release test assembly restore failed' }
+        dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj `
+          --configuration Release --no-restore `
+          /p:BuildProjectReferences=false `
+          /p:OutDir="$testAssemblies/" `
+          /p:CIBuild=true `
+          /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
+          /p:VFFolder="$env:STEAM_WORKSHOP_ROOT/$env:VEHICLE_FRAMEWORK_WORKSHOP_ID"
+        if ($LASTEXITCODE -ne 0) { throw 'Release test assembly build failed' }
+        if (-not (Test-Path (Join-Path $testAssemblies 'Test_VehicleMapFramework.dll'))) {
+          throw 'Release test assembly was not built'
+        }
+
         if ($env:RELEASE_VERSION -notmatch '^[A-Za-z0-9._-]+$') {
           throw "Invalid version label: $env:RELEASE_VERSION"
         }
@@ -101,9 +121,216 @@ jobs:
           VehicleMapFramework-${{ env.RELEASE_VERSION }}.zip
         if-no-files-found: error
 
-  publish:
+    - name: Upload Release test assemblies
+      uses: actions/upload-artifact@v7
+      with:
+        name: VehicleMapFrameworkReleaseTestAssemblies
+        path: ${{ runner.temp }}/VehicleMapFrameworkReleaseTestAssemblies
+        if-no-files-found: error
+
+  test:
     runs-on: ubuntu-latest
     needs: build
+    env:
+      Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
+      VEHICLE_FRAMEWORK_WORKSHOP_ID: 3014915404
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        submodules: true
+
+    - name: Checkout Vehicle Framework
+      uses: actions/checkout@v7
+      with:
+        repository: SmashPhil/Vehicle-Framework
+        ref: develop
+        path: Vehicle-Framework
+        submodules: true
+
+    - name: Install .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Load Workshop IDs from YAML
+      run: |
+        mapfile -t mod_ids < <(yq eval -r '.[] | select(to_string | test("^[0-9]+$"))' "$Workshop_IDs_File")
+        if [ "${#mod_ids[@]}" -eq 0 ]; then
+          echo "::error::No numeric Workshop IDs found in $Workshop_IDs_File"
+          exit 1
+        fi
+        mod_ids+=("$VEHICLE_FRAMEWORK_WORKSHOP_ID")
+        echo "MOD_IDS=${mod_ids[*]}" >> "$GITHUB_ENV"
+
+    - name: Install SteamCMD
+      run: |
+        mkdir -p ~/Steam
+        cd ~/Steam
+        curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar zxvf -
+
+    - name: Download Workshop Mods
+      run: |
+        read -r -a mod_ids <<< "$MOD_IDS"
+        workshop_root="$HOME/Steam/steamapps/workshop/content/294100"
+        bash "$GITHUB_WORKSPACE/.github/scripts/download-workshop-mods.sh" \
+          "$HOME/Steam/steamcmd.sh" "$workshop_root" 294100 "${mod_ids[@]}"
+        echo "CI_SteamCMD_WorkShop=$workshop_root" >> "$GITHUB_ENV"
+
+    - name: Stage RimWorld assemblies from image
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
+        image_base="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rimworld-game"
+        image="$image_base:latest"
+        echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        if ! docker pull "$image"; then
+          registry_token="$(curl --fail --silent --show-error --location \
+            --user "$GITHUB_ACTOR:$GH_TOKEN" \
+            "https://ghcr.io/token?scope=repository:${GITHUB_REPOSITORY_OWNER,,}/rimworld-game:pull" | jq -er '.token')"
+          version_tag="$(curl --fail --silent --show-error --location \
+            --header "Authorization: Bearer $registry_token" \
+            "https://ghcr.io/v2/${GITHUB_REPOSITORY_OWNER,,}/rimworld-game/tags/list" \
+            | jq -r '.tags[]? | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' \
+            | sort -V | tail -n 1)"
+          if [ -z "$version_tag" ]; then
+            echo "::error::No versioned RimWorld image tag is available"
+            exit 1
+          fi
+          image="$image_base:$version_tag"
+          echo "The latest alias is missing; using versioned image $image"
+          docker pull "$image"
+        fi
+
+        container_id="$(docker create "$image")"
+        game_root="$RUNNER_TEMP/rimworld"
+        mkdir -p "$game_root"
+        docker cp "$container_id:/game/." "$game_root/"
+        docker rm "$container_id" >/dev/null
+
+        for assembly in Assembly-CSharp.dll RimWorld.dll UnityStubs.dll Waylith.dll Waylith.Injection.dll; do
+          test -f "$game_root/$assembly"
+        done
+        test -x "$game_root/RimWorld"
+        echo "RimWorldDirectory=$game_root" >> "$GITHUB_ENV"
+
+    - name: Download Release artifacts
+      uses: actions/download-artifact@v8
+      with:
+        name: VehicleMapFramework-Release
+        path: ${{ runner.temp }}/release-artifact
+
+    - name: Stage Release mod and test assemblies
+      uses: actions/download-artifact@v8
+      with:
+        name: VehicleMapFrameworkReleaseTestAssemblies
+        path: ${{ runner.temp }}/rimworld/Mods/VehicleMapFramework/Test/Assemblies
+
+    - name: Install Release mod and test config
+      run: |
+        mods_dir="$RimWorldDirectory/Mods"
+        mkdir -p "$mods_dir"
+        cp -a "$RUNNER_TEMP/release-artifact/VehicleMapFramework/." "$mods_dir/VehicleMapFramework/"
+        mkdir -p "$mods_dir/VehicleMapFramework/Configs"
+        cp Dev/Configs/UnitTestConfig.xml "$mods_dir/VehicleMapFramework/Configs/UnitTestConfig.xml"
+        test -f "$mods_dir/VehicleMapFramework/About/About.xml"
+        test -f "$mods_dir/VehicleMapFramework/Test/Assemblies/Test_VehicleMapFramework.dll"
+        sed 's/oels\.vehiclemapframework\.dev/oels.vehiclemapframework/g' \
+          Dev/ModsConfig.xml > "$RUNNER_TEMP/ModsConfig.xml"
+
+        config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+        config_dir="$config_home/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Config"
+        mkdir -p "$config_dir"
+        cp "$RUNNER_TEMP/ModsConfig.xml" "$config_dir/ModsConfig.xml"
+
+        bash "$GITHUB_WORKSPACE/.github/scripts/stage-workshop-mods.sh" \
+          "$CI_SteamCMD_WorkShop" "$mods_dir"
+        test -d "$mods_dir/2009463077"
+        test -f "$mods_dir/3014915404/About/About.xml"
+
+    - name: Build Vehicle Framework for test adapter
+      run: |
+        dotnet restore Vehicle-Framework/Source/Vehicles/Vehicles.sln \
+          /p:RefDir="$RimWorldDirectory/"
+        dotnet build Vehicle-Framework/Source/Vehicles/Vehicles.sln \
+          --configuration ReleaseTesting \
+          --no-restore \
+          /p:RefDir="$RimWorldDirectory/"
+        assemblies="Vehicle-Framework/1.7/Assemblies"
+        for assembly in CoreLib.dll DevTools.dll SmashTools.dll Test_Vehicles.dll Vehicles.dll; do
+          test -f "$assemblies/$assembly"
+        done
+
+    - name: Build DevTools Test Adapter
+      run: |
+        test_assemblies="$RimWorldDirectory/Mods/VehicleMapFramework/Test/Assemblies"
+        dotnet build Vehicle-Framework/DevTools/DevTools.TestAdapter/DevTools.TestAdapter.csproj \
+          --configuration Release \
+          /p:OutDir="$test_assemblies/"
+        test -f "$test_assemblies/DevTools.TestAdapter.dll"
+
+    - name: Configure Linux test runsettings
+      run: |
+        cat > "$RUNNER_TEMP/release.runsettings" <<EOF
+        <?xml version="1.0" encoding="utf-8"?>
+        <RunSettings>
+          <TestRunParameters>
+            <Parameter name="DevTools.PackageId" value="OELS.VehicleMapFramework" />
+            <Parameter name="DevTools.RimWorldExePath" value="$RimWorldDirectory/RimWorld" />
+            <Parameter name="DevTools.WindowMode" value="Headless" />
+          </TestRunParameters>
+        </RunSettings>
+        EOF
+
+    - name: Build NUnit test runner
+      run: |
+        dotnet restore Source/Test_NUnit/Test_NUnit.csproj \
+          /p:RimWorldDirectory="$RimWorldDirectory" \
+          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+        dotnet build Source/Test_NUnit/Test_NUnit.csproj \
+          --configuration Release \
+          --no-restore \
+          /p:RimWorldDirectory="$RimWorldDirectory" \
+          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+
+    - name: Run Release Tests
+      run: |
+        nunit_test="$GITHUB_WORKSPACE/Source/Test_NUnit/bin/Release/net10.0/Test_NUnit.dll"
+        test_assemblies="$RimWorldDirectory/Mods/VehicleMapFramework/Test/Assemblies"
+        devtools_test="$test_assemblies/Test_VehicleMapFramework.dll"
+        test -f "$nunit_test"
+        test -f "$devtools_test"
+        test -f "$test_assemblies/DevTools.TestAdapter.dll"
+        dotnet test "$nunit_test" "$devtools_test" \
+          --TestAdapterPath:"$test_assemblies" \
+          --logger:"trx;LogFileName=release_results.trx" \
+          --logger:"console;verbosity=normal" \
+          --Settings:"$RUNNER_TEMP/release.runsettings" \
+          --Diag:"$RUNNER_TEMP/vstest-diag.log"
+      working-directory: Source/Test_NUnit/bin/Release/net10.0
+
+    - name: Upload Release Test Results
+      uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: ReleaseTestResults
+        path: |
+          **/release_results.trx
+          ${{ runner.temp }}/vstest-diag.log
+
+    - name: Release Test Report
+      uses: dorny/test-reporter@v3
+      if: always()
+      with:
+        name: Release Tests
+        path: "**/release_results.trx"
+        reporter: dotnet-trx
+
+  publish:
+    runs-on: ubuntu-latest
+    needs: [build, test]
     if: github.event_name == 'push'
     environment: Steam
     env:
