@@ -6,14 +6,6 @@
     <Platforms>AnyCPU</Platforms>
   </PropertyGroup>
 
-  <PropertyGroup>
-    <SteamWorkshopRoot Condition="'$(SteamWorkshopRoot)' == ''">..\..\..\..\..\..\workshop\content\294100</SteamWorkshopRoot>
-  </PropertyGroup>
-  <PropertyGroup>
-    <VFUnstableFolder Condition="'$(CIBuild)' == 'true'">$(SteamWorkshopRoot)\3522907382</VFUnstableFolder>
-    <VFUnstableFolder Condition="'$(CIBuild)' != 'true'">..\..\..\Vehicle-Framework</VFUnstableFolder>
-  </PropertyGroup>
-
   <ItemGroup>
     <Reference Include="PipeSystem">
       <HintPath>$(SteamWorkshopRoot)\2023507013\1.7\Assemblies\PipeSystem.dll</HintPath>
@@ -21,16 +13,6 @@
     </Reference>
     <Reference Include="VEF">
       <HintPath>$(SteamWorkshopRoot)\2023507013\1.7\Assemblies\VEF.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-  </ItemGroup>
-  <ItemGroup Condition="'$(Configuration)'=='Dev'or'$(Configuration)'=='DevRelease'">
-    <Reference Include="SmashTools">
-      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\SmashTools.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Vehicles">
-      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\Vehicles.dll</HintPath>
       <Private>False</Private>
     </Reference>
   </ItemGroup>

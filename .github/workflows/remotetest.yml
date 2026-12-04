@@ -26,6 +26,14 @@ jobs:
         submodules: true
         fetch-depth: 0
 
+    - name: Checkout Vehicle Framework
+      uses: actions/checkout@v7
+      with:
+        repository: SmashPhil/Vehicle-Framework
+        ref: develop
+        path: Vehicle-Framework
+        submodules: true
+
     - name: Install .NET
       uses: actions/setup-dotnet@v6
       with:
@@ -118,10 +126,21 @@ jobs:
         done
         test -x "$game_root/RimWorld"
         echo "RimWorldDirectory=$game_root" >> "$GITHUB_ENV"
-        framework_assemblies="$CI_SteamCMD_WorkShop/3014915404/1.7/Assemblies"
-        test -d "$framework_assemblies"
-        mkdir -p "$GITHUB_WORKSPACE/../Vehicle-Framework/1.7"
-        ln -s "$framework_assemblies" "$GITHUB_WORKSPACE/../Vehicle-Framework/1.7/Assemblies"
+
+    - name: Build Vehicle Framework for testing
+      run: |
+          dotnet restore Vehicle-Framework/Source/Vehicles/Vehicles.sln \
+            /p:RefDir="$RimWorldDirectory/" \
+            /p:SkipPostBuild=true
+          dotnet build Vehicle-Framework/Source/Vehicles/Vehicles.sln \
+            --configuration ReleaseTesting \
+            --no-restore \
+            /p:RefDir="$RimWorldDirectory/" \
+            /p:SkipPostBuild=true
+          assemblies="Vehicle-Framework/1.7/Assemblies"
+          for assembly in CoreLib.dll DevTools.dll SmashTools.dll Test_Vehicles.dll Vehicles.dll; do
+            test -f "$assemblies/$assembly"
+          done
     
     - name: Generate Content Hash
       run: |
@@ -151,7 +170,8 @@ jobs:
         dotnet build ${{ env.Solution_Path }} --configuration Dev --no-restore \
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+          /p:SkipPostBuild=true
 
     - name: Build Test Assemblies
       run: |
@@ -159,7 +179,8 @@ jobs:
           dotnet build "$project" --configuration Dev --no-restore \
             /p:CIBuild=true \
             /p:RimWorldDirectory="$RimWorldDirectory" \
-            /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+            /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+            /p:SkipPostBuild=true
         done
 
     - name: Checkout DevTools Test Adapter

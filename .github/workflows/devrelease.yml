@@ -27,6 +27,14 @@ jobs:
       with:
         submodules: true
         fetch-depth: 0
+
+    - name: Checkout Vehicle Framework
+      uses: actions/checkout@v7
+      with:
+        repository: SmashPhil/Vehicle-Framework
+        ref: develop
+        path: Vehicle-Framework
+        submodules: true
         
     - name: Restore Cache
       id: cache-steam
@@ -77,6 +85,15 @@ jobs:
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 10.0.x
+
+    - name: Build Vehicle Framework for DevRelease
+      run: |
+        dotnet restore Vehicle-Framework/Source/Vehicles/Vehicles.sln /p:SkipPostBuild=true
+        dotnet build Vehicle-Framework/Source/Vehicles/Vehicles.sln --configuration ReleaseTesting --no-restore /p:SkipPostBuild=true
+        $assemblies = "Vehicle-Framework/1.7/Assemblies"
+        @("CoreLib.dll", "DevTools.dll", "SmashTools.dll", "Test_Vehicles.dll", "Vehicles.dll") | ForEach-Object {
+          if (-not (Test-Path "$assemblies/$_")) { throw "Required Vehicle Framework assembly not found: $assemblies/$_" }
+        }
     
     - name: Restore Dependencies
       run: |

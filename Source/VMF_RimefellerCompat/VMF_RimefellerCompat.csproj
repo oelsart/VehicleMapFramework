@@ -6,10 +6,6 @@
     <Platforms>AnyCPU</Platforms>
   </PropertyGroup>
   
-  <PropertyGroup>
-    <SteamWorkshopRoot Condition="'$(SteamWorkshopRoot)' == ''">..\..\..\..\..\..\workshop\content\294100</SteamWorkshopRoot>
-  </PropertyGroup>
-
   <ItemGroup>
     <Reference Include="Rimefeller">
       <HintPath>$(SteamWorkshopRoot)\1321849735\1.7\Assemblies\Rimefeller.dll</HintPath>

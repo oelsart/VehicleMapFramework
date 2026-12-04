@@ -7,24 +7,11 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <SteamWorkshopRoot Condition="'$(SteamWorkshopRoot)' == ''">..\..\..\..\..\..\workshop\content\294100</SteamWorkshopRoot>
-  </PropertyGroup>
-  <PropertyGroup>
-    <VFUnstableFolder Condition="'$(CIBuild)' == 'true'">$(SteamWorkshopRoot)\3522907382</VFUnstableFolder>
-    <VFUnstableFolder Condition="'$(CIBuild)' != 'true'">..\..\..\Vehicle-Framework</VFUnstableFolder>
     <CEDevFolder Condition="'$(CIBuild)' == 'true'">$(SteamWorkshopRoot)\3495749827</CEDevFolder>
     <CEDevFolder Condition="'$(CIBuild)' != 'true'">..\..\..\CombatExtended</CEDevFolder>
   </PropertyGroup>
   
   <ItemGroup Condition="'$(Configuration)'=='Dev'or'$(Configuration)'=='DevRelease'">
-    <Reference Include="SmashTools">
-      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\SmashTools.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Vehicles">
-      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\Vehicles.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
     <Reference Include="CombatExtended">
       <HintPath>$(CEDevFolder)\Assemblies\CombatExtended.dll</HintPath>
       <Private>False</Private>

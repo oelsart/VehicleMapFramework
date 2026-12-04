@@ -15,25 +15,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Reference Include="DevTools">
-      <HintPath>..\..\..\Vehicle-Framework\1.7\Assemblies\DevTools.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="SmashTools">
-      <HintPath>..\..\..\Vehicle-Framework\1.7\Assemblies\SmashTools.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Test_Vehicles">
-      <HintPath>..\..\..\Vehicle-Framework\1.7\Assemblies\Test_Vehicles.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Vehicles">
-      <HintPath>..\..\..\Vehicle-Framework\1.7\Assemblies\Vehicles.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Krafs.Rimworld.Ref" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
   </ItemGroup>

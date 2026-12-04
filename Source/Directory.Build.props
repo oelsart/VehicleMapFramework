@@ -34,9 +34,43 @@
     <SteamWorkshopRoot Condition="'$(SteamWorkshopRoot)' == ''">E:\Program Files (x86)\Steam\steamapps\workshop\content\294100</SteamWorkshopRoot>
   </PropertyGroup>
   <PropertyGroup>
-    <VFUnstableFolder Condition="'$(CIBuild)' == 'true'">$(SteamWorkshopRoot)\3522907382</VFUnstableFolder>
-    <VFUnstableFolder Condition="'$(CIBuild)' != 'true'">..\..\..\Vehicle-Framework</VFUnstableFolder>
+    <VFUnstableFolder>$(ModDir)\Vehicle-Framework</VFUnstableFolder>
   </PropertyGroup>
+
+  <ItemGroup Condition="('$(MSBuildProjectName)' == 'VehicleMapFramework' or '$(MSBuildProjectName)' == 'VMF_AchtungPatch' or '$(MSBuildProjectName)' == 'VMF_CEPatch' or '$(MSBuildProjectName)' == 'VMF_VEFCompat') and ('$(Configuration)' == 'Dev' or '$(Configuration)' == 'DevRelease')">
+    <Reference Include="SmashTools">
+      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\SmashTools.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Vehicles">
+      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\Vehicles.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'VehicleMapFramework' and ('$(Configuration)' == 'Dev' or '$(Configuration)' == 'DevRelease')">
+    <Reference Include="CoreLib">
+      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\CoreLib.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Test_VehicleMapFramework'">
+    <Reference Include="DevTools">
+      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\DevTools.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="SmashTools">
+      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\SmashTools.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Test_Vehicles">
+      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\Test_Vehicles.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Vehicles">
+      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\Vehicles.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
 
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <Optimize>false</Optimize>

@@ -6,10 +6,6 @@
     <Platforms>AnyCPU</Platforms>
   </PropertyGroup>
 
-  <PropertyGroup>
-    <SteamWorkshopRoot Condition="'$(SteamWorkshopRoot)' == ''">..\..\..\..\..\..\workshop\content\294100</SteamWorkshopRoot>
-  </PropertyGroup>
-
   <ItemGroup>
     <Reference Include="0DubCore">
       <HintPath>$(SteamWorkshopRoot)\836308268\1.7\Assemblies\0DubCore.dll</HintPath>
