@@ -55,6 +55,7 @@ try {
 
     $output = & $SteamCmdPath +runscript $scriptPath 2>&1
     $steamCmdExitCode = $LASTEXITCODE
+    $global:LASTEXITCODE = 0
     $output | ForEach-Object { Write-Host $_ }
     if ($steamCmdExitCode -ne 0) {
       Write-Warning "SteamCMD exited with code $steamCmdExitCode; checking downloaded files."
