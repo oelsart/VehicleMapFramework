@@ -250,7 +250,7 @@ jobs:
           <TestRunParameters>
             <Parameter name="DevTools.PackageId" value="OELS.VehicleMapFramework.Dev" />
             <Parameter name="DevTools.RimWorldExePath" value="$RimWorldDirectory/RimWorld" />
-            <Parameter name="DevTools.WindowMode" value="Headless" />
+            <Parameter name="DevTools.WindowMode" value="Windowed" />
           </TestRunParameters>
         </RunSettings>
         EOF
