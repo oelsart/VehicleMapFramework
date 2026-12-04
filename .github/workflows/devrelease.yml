@@ -180,12 +180,12 @@ jobs:
     - name: Build NUnit test runner
       run: |
         dotnet restore Source/Test_NUnit/Test_NUnit.csproj \
-          /p:Configuration=ReleaseTesting \
+          /p:Configuration=Dev \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
           /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
         dotnet build Source/Test_NUnit/Test_NUnit.csproj \
-          --configuration ReleaseTesting \
+          --configuration Dev \
           --no-restore \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
@@ -201,7 +201,6 @@ jobs:
         test -f "$TEST_ASSEMBLIES/DevTools.TestAdapter.dll"
         dotnet test "$NUNITTEST" "$DEVTOOLSTEST" \
           --TestAdapterPath:"$TEST_ASSEMBLIES" \
-          --configuration Dev \
           --logger:"trx;LogFileName=devrelease_results.trx" \
           --logger:"console;verbosity=normal" \
           --Settings:"$RUNNER_TEMP/devrelease.runsettings" \
