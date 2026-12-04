@@ -182,6 +182,15 @@ jobs:
           /p:CIBuild=true `
           /p:SteamWorkshopRoot="$workshopRoot" `
           /p:VFFolder="$vfFolder"
+        $testBuildOutput = Join-Path $env:RUNNER_TEMP 'dev-test-build'
+        dotnet build Source/VehicleMapFramework/VehicleMapFramework.csproj `
+          --configuration Dev --no-restore `
+          /p:OutDir="$testBuildOutput/" `
+          /p:CIBuild=true `
+          /p:SteamWorkshopRoot="$workshopRoot" `
+          /p:VFFolder="$vfFolder" `
+          /p:SkipCopyToDev=true `
+          /p:SkipPostBuild=true
         # Keep Unity assertions enabled in tests without rebuilding the DevRelease mod DLL.
         dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj `
           --configuration Dev --no-restore `
