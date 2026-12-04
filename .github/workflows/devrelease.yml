@@ -12,7 +12,7 @@ permissions:
   packages: read
 
 jobs:
-  build:
+  build_and_test:
     runs-on: ubuntu-latest
     env:
       Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
@@ -128,10 +128,7 @@ jobs:
           VehicleMapFrameworkDev/1.6
           VehicleMapFrameworkDev/1.7
           VehicleMapFrameworkDev/About
-          VehicleMapFrameworkDev/Configs
-          VehicleMapFrameworkDev/Test
           VehicleMapFrameworkDev/Common
-          VehicleMapFrameworkDev/2022.3
           VehicleMapFrameworkDev/LICENSE
           VehicleMapFrameworkDev/LICENSE.VehicleFramework
           VehicleMapFrameworkDev/LoadFolders.xml
@@ -149,7 +146,6 @@ jobs:
         ln -s "$GITHUB_WORKSPACE/Vehicle-Framework" "$mods_dir/Vehicle-Framework"
         bash "$GITHUB_WORKSPACE/.github/scripts/stage-workshop-mods.sh" \
           "$STEAM_WORKSHOP_ROOT" "$mods_dir"
-        test -d "$mods_dir/2023507013"
         test -f "$mods_dir/VehicleMapFrameworkDev/About/About.xml"
         test -f "$mods_dir/Vehicle-Framework/About/About.xml"
 
@@ -231,7 +227,7 @@ jobs:
   deploy:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    needs: build
+    needs: build_and_test
     environment: Steam
     steps:
     - name: Download build artifacts

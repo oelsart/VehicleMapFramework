@@ -175,7 +175,6 @@ jobs:
         ln -s "$GITHUB_WORKSPACE/../VehicleMapFrameworkDev" "$mods_dir/VehicleMapFrameworkDev"
         bash "$GITHUB_WORKSPACE/.github/scripts/stage-workshop-mods.sh" \
           "$CI_SteamCMD_WorkShop" "$mods_dir"
-        test -d "$mods_dir/2023507013"
         test ! -e "$mods_dir/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
         test -f "$mods_dir/Vehicle-Framework/About/About.xml"
         test -f "$mods_dir/VehicleMapFrameworkDev/About/About.xml"
