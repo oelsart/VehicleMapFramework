@@ -143,20 +143,31 @@ jobs:
     - name: Restore Dependencies
       run: |
         $vfFolder = Join-Path $env:GITHUB_WORKSPACE 'Vehicle-Framework'
+        $workshopVfFolder = Join-Path $env:STEAM_WORKSHOP_ROOT $env:VEHICLE_FRAMEWORK_WORKSHOP_ID
+        foreach ($assembly in @('CoreLib.dll', 'SmashTools.dll', 'Vehicles.dll')) {
+          if (-not (Test-Path (Join-Path $workshopVfFolder "1.7/Assemblies/$assembly"))) {
+            throw "Workshop Vehicle Framework is missing $assembly"
+          }
+        }
         dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx `
           /p:Configuration=ReleaseTesting `
           /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
-          /p:VFFolder="$vfFolder"
+          /p:VFFolder="$workshopVfFolder" `
+          /p:TestVFFolder="$vfFolder"
+        if ($LASTEXITCODE -ne 0) { throw 'ReleaseTesting restore failed' }
     
     - name: Build DLL
       run: |
         $workshopRoot = $env:STEAM_WORKSHOP_ROOT
         $vfFolder = Join-Path $env:GITHUB_WORKSPACE 'Vehicle-Framework'
+        $workshopVfFolder = Join-Path $workshopRoot $env:VEHICLE_FRAMEWORK_WORKSHOP_ID
         dotnet build Source/VehicleMapFramework/VehicleMapFramework.slnx `
           --configuration ReleaseTesting --no-restore `
           /p:CIBuild=true `
           /p:SteamWorkshopRoot="$workshopRoot" `
-          /p:VFFolder="$vfFolder"
+          /p:VFFolder="$workshopVfFolder" `
+          /p:TestVFFolder="$vfFolder"
+        if ($LASTEXITCODE -ne 0) { throw 'ReleaseTesting build failed' }
 
         if (-not (Test-Path ../VehicleMapFrameworkDev/Test/Assemblies/Test_VehicleMapFramework.dll)) {
           throw 'ReleaseTesting did not build the DevTools test assembly'
