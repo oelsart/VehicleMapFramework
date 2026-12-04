@@ -5,7 +5,7 @@
     <AssemblyVersion>1.7.0</AssemblyVersion>
     <AssemblyCopyright>Copyright ©OELS  2024-2026</AssemblyCopyright>
 
-    <Configurations>Debug;Dev;Release</Configurations>
+    <Configurations>Debug;Dev;DevRelease;Release</Configurations>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
 
@@ -31,14 +31,30 @@
   </PropertyGroup>
   
   <PropertyGroup>
-    <SteamWorkshopRoot Condition="'$(SteamWorkshopRoot)' == ''">E:\Program Files (x86)\Steam\steamapps\workshop\content\294100</SteamWorkshopRoot>
+    <SteamWorkshopRoot Condition="'$(SteamWorkshopRoot)'==''">$(RefDir)..\..\workshop\content\294100</SteamWorkshopRoot>
   </PropertyGroup>
-  <PropertyGroup>
-    <VFUnstableFolder Condition="'$(CIBuild)' == 'true'">$(SteamWorkshopRoot)\3522907382</VFUnstableFolder>
-    <VFUnstableFolder Condition="'$(CIBuild)' != 'true'">..\..\..\Vehicle-Framework</VFUnstableFolder>
+  
+  <PropertyGroup Condition="'$(VFFolder)'==''">
+    <VFFolder Condition="'$(Configuration)'=='Dev' or '$(Configuration)'=='DevRelease'">$(ModDir)..\Vehicle-Framework</VFFolder>
+    <VFFolder Condition="'$(VFFolder)'==''">$(SteamWorkshopRoot)\3014915404</VFFolder>
   </PropertyGroup>
 
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+  <ItemGroup>
+    <Reference Include="CoreLib">
+      <HintPath>$(VFFolder)\1.7\Assemblies\CoreLib.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="SmashTools">
+      <HintPath>$(VFFolder)\1.7\Assemblies\SmashTools.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Vehicles">
+      <HintPath>$(VFFolder)\1.7\Assemblies\Vehicles.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|AnyCPU'">
     <Optimize>false</Optimize>
     <DebugType>full</DebugType>
     <DefineConstants>UNITY_ASSERTIONS</DefineConstants>
@@ -54,7 +70,7 @@
     <DefineConstants>DEV</DefineConstants>
   </PropertyGroup>
 
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|AnyCPU'">
     <Optimize>true</Optimize>
   </PropertyGroup>
 </Project>

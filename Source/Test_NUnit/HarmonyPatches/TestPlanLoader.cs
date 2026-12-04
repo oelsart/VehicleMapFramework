@@ -69,9 +69,7 @@ public static class TestPlanLoader
     }
 
     // VMFロードと型キャッシュ
-    var assemblies = Configurations.UseWorkshopVersion
-      ? Loader.LoadModFolder(WorkshopIds["VehicleMapFramework"])
-      : Loader.LoadModFolder("VehicleMapFrameworkDev");
+    var assemblies = Loader.LoadModFolder(WorkshopIds["VehicleMapFramework"]);
     Types =
     [
       .. assemblies
@@ -108,8 +106,7 @@ public static class TestPlanLoader
 
   public static IEnumerable<TestCaseData> GetPatchTestPlans()
   {
-    if (!Configurations.IsRemote)
-      yield return new TestCaseData(new TestPlan()).SetName("Patch: VehicleMapFramework");
+    yield return new TestCaseData(new TestPlan()).SetName("Patch: VehicleMapFramework");
     foreach (var plan in testPlans.Where(plan => !plan.LoadOnly))
     {
       yield return new TestCaseData(plan).SetName($"Patch: {plan.Name}");

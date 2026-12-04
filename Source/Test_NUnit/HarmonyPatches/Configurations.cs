@@ -8,7 +8,8 @@ public static class Configurations
 
   public const string TestProjectRoot = "../../..";
 
-  public const string LocalModsRoot = TestProjectRoot + "/../../..";
+  public static readonly string LocalModsRoot =
+    Environment.GetEnvironmentVariable("LocalModsRoot") ?? TestProjectRoot + "/../../..";
 
   public const string WorkshopIdsFileName = "WorkshopIds.yml";
 
@@ -16,7 +17,6 @@ public static class Configurations
   
   public static readonly bool IsRemote = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
 
-  public static readonly bool UseWorkshopVersion = Environment.GetEnvironmentVariable("UseWorkshopVersion") == "true";
-
-  public static readonly string RimWorldAssemblyFolder = IsRemote ? TestProjectRoot + "/Stubs" : LocalModsRoot + "/../";
+  public static readonly string RimWorldAssemblyFolder =
+    Environment.GetEnvironmentVariable("RimWorldDirectory") ?? LocalModsRoot + "/../";
 }

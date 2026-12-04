@@ -2,12 +2,6 @@
   <PropertyGroup>
     <RootNamespace>VehicleMapFramework</RootNamespace>
     <OutDir>$(ModDir)\1.7\_DubsBadHygiene\Assemblies\</OutDir>
-    <Configurations>Debug;Dev;Release;DevRelease</Configurations>
-    <Platforms>AnyCPU</Platforms>
-  </PropertyGroup>
-
-  <PropertyGroup>
-    <SteamWorkshopRoot Condition="'$(SteamWorkshopRoot)' == ''">..\..\..\..\..\..\workshop\content\294100</SteamWorkshopRoot>
   </PropertyGroup>
 
   <ItemGroup>
@@ -22,10 +16,6 @@
     <ProjectReference Include="..\VehicleMapFramework\VehicleMapFramework.csproj">
       <Private>False</Private>
     </ProjectReference>
-  </ItemGroup>
-  
-  <ItemGroup>
-    <PackageReference Include="Krafs.Rimworld.Ref" />
   </ItemGroup>
 
   <!-- Manual Patches -->
