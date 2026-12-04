@@ -18,7 +18,6 @@ jobs:
       Solution_Path: Source/VehicleMapFramework/VehicleMapFramework.slnx
       TestProject_Path: Source/Test_NUnit
       Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
-      Image_Branch: ${{ github.ref_name }}
 
     steps:
     - name: Checkout
@@ -35,8 +34,12 @@ jobs:
     - name: Load Workshop IDs from YAML
       id: load_ids
       run: |
-        IDS=$(yq eval '.[]' ${{ env.Workshop_IDs_File }} | tr '\n' ' ')
-        echo "MOD_IDS=$IDS" >> $GITHUB_ENV
+        mapfile -t mod_ids < <(yq eval -r '.[] | select(to_string | test("^[0-9]+$"))' "$Workshop_IDs_File")
+        if [ "${#mod_ids[@]}" -eq 0 ]; then
+          echo "::error::No numeric Workshop IDs found in $Workshop_IDs_File"
+          exit 1
+        fi
+        echo "MOD_IDS=${mod_ids[*]}" >> "$GITHUB_ENV"
       
     - name: Restore Cache
       id: cache-steam
@@ -57,42 +60,63 @@ jobs:
     - name: Download Workshop Mods
       run: |
         mkdir -p ~/Steam/steamapps/workshop/content/294100
-        
-        cat << 'EOF' > mods_list.txt
-        ${{ env.MOD_IDS }}
-        EOF
+
+        read -r -a mod_ids <<< "$MOD_IDS"
         {
           echo "login anonymous"
-          for mod_id in ${{ env.MOD_IDS }}; do
-            [[ -n "$mod_id" ]] && echo "workshop_download_item 294100 $mod_id validate"
+          for mod_id in "${mod_ids[@]}"; do
+            echo "workshop_download_item 294100 $mod_id validate"
           done
           echo "quit"
         } > steam_script.txt
-        
+
         ~/Steam/steamcmd.sh +runscript "$(pwd)/steam_script.txt"
-        
+
         echo "CI_SteamCMD_WorkShop=$HOME/Steam/steamapps/workshop/content/294100" >> $GITHUB_ENV
-        ls -la ~/Steam/steamapps/workshop/content/294100
+
+        for mod_id in "${mod_ids[@]}"; do
+          if [ ! -d "$HOME/Steam/steamapps/workshop/content/294100/$mod_id" ]; then
+            echo "::error::Workshop item $mod_id was not downloaded"
+            exit 1
+          fi
+        done
 
     - name: Stage RimWorld assemblies from image
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         set -euo pipefail
-        branch_tag="$(printf '%s' "$Image_Branch" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '-')"
-        image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rimworld-game:latest-${branch_tag}"
+        image_base="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rimworld-game"
+        image="$image_base:latest"
         echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-        docker pull "$image"
+        if ! docker pull "$image"; then
+          registry_token="$(curl --fail --silent --show-error --location \
+            --user "$GITHUB_ACTOR:$GH_TOKEN" \
+            "https://ghcr.io/token?scope=repository:${GITHUB_REPOSITORY_OWNER,,}/rimworld-game:pull" | jq -er '.token')"
+          version_tag="$(curl --fail --silent --show-error --location \
+            --header "Authorization: Bearer $registry_token" \
+            "https://ghcr.io/v2/${GITHUB_REPOSITORY_OWNER,,}/rimworld-game/tags/list" \
+            | jq -r '.tags[]? | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' \
+            | sort -V | tail -n 1)"
+          if [ -z "$version_tag" ]; then
+            echo "::error::No versioned RimWorld image tag is available"
+            exit 1
+          fi
+          image="$image_base:$version_tag"
+          echo "The latest alias is missing; using versioned image $image"
+          docker pull "$image"
+        fi
 
         container_id="$(docker create "$image")"
-        game_root="$GITHUB_WORKSPACE/../../"
+        game_root="$RUNNER_TEMP/rimworld"
         mkdir -p "$game_root"
-        docker export "$container_id" | tar -xf - -C "$game_root" --wildcards --strip-components=1 'game/*.dll'
+        docker cp "$container_id:/game/." "$game_root/"
         docker rm "$container_id" >/dev/null
 
         for assembly in Assembly-CSharp.dll RimWorld.dll UnityStubs.dll Waylith.dll Waylith.Injection.dll; do
           test -f "$game_root/$assembly"
         done
+        test -x "$game_root/RimWorld"
         echo "RimWorldDirectory=$game_root" >> "$GITHUB_ENV"
         framework_assemblies="$CI_SteamCMD_WorkShop/3014915404/1.7/Assemblies"
         test -d "$framework_assemblies"
@@ -180,6 +204,19 @@ jobs:
           </knownExpansions>
         </ModsConfigData>
         EOF
+
+    - name: Configure Linux test runsettings
+      run: |
+        cat > "$RUNNER_TEMP/remote.runsettings" <<EOF
+        <?xml version="1.0" encoding="utf-8"?>
+        <RunSettings>
+          <TestRunParameters>
+            <Parameter name="DevTools.PackageId" value="OELS.VehicleMapFramework.Dev" />
+            <Parameter name="DevTools.RimWorldExePath" value="$RimWorldDirectory/RimWorld" />
+            <Parameter name="DevTools.WindowMode" value="Headless" />
+          </TestRunParameters>
+        </RunSettings>
+        EOF
       
     - name: Run Remote Tests
       run: |
@@ -192,7 +229,7 @@ jobs:
         dotnet test "$NUNITTEST" "$DEVTOOLSTEST" \
           --test-adapter-path "$TEST_ASSEMBLIES" \
           --logger "trx;LogFileName=remote_results.trx" \
-          --settings "$GITHUB_WORKSPACE/.runsettings"
+          --settings "$RUNNER_TEMP/remote.runsettings"
       working-directory: Source/Test_NUnit/bin/Dev/net10.0
 
     - name: Upload Remote Test Results
