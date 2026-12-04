@@ -12,8 +12,83 @@ permissions:
   packages: read
 
 jobs:
+  build_vehicle_framework:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Vehicle Framework
+      uses: actions/checkout@v7
+      with:
+        repository: SmashPhil/Vehicle-Framework
+        ref: develop
+        path: Vehicle-Framework
+        submodules: true
+
+    - name: Install .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Stage RimWorld assemblies from image
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
+        image_base="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rimworld-game"
+        image="$image_base:latest"
+        echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        if ! docker pull "$image"; then
+          registry_token="$(curl --fail --silent --show-error --location \
+            --user "$GITHUB_ACTOR:$GH_TOKEN" \
+            "https://ghcr.io/token?scope=repository:${GITHUB_REPOSITORY_OWNER,,}/rimworld-game:pull" | jq -er '.token')"
+          version_tag="$(curl --fail --silent --show-error --location \
+            --header "Authorization: Bearer $registry_token" \
+            "https://ghcr.io/v2/${GITHUB_REPOSITORY_OWNER,,}/rimworld-game/tags/list" \
+            | jq -r '.tags[]? | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' \
+            | sort -V | tail -n 1)"
+          if [ -z "$version_tag" ]; then
+            echo "::error::No versioned RimWorld image tag is available"
+            exit 1
+          fi
+          image="$image_base:$version_tag"
+          echo "The latest alias is missing; using versioned image $image"
+          docker pull "$image"
+        fi
+
+        container_id="$(docker create "$image")"
+        game_root="$RUNNER_TEMP/rimworld"
+        mkdir -p "$game_root"
+        docker cp "$container_id:/game/." "$game_root/"
+        docker rm "$container_id" >/dev/null
+
+        for assembly in Assembly-CSharp.dll RimWorld.dll UnityStubs.dll Waylith.dll Waylith.Injection.dll; do
+          test -f "$game_root/$assembly"
+        done
+        echo "RimWorldDirectory=$game_root" >> "$GITHUB_ENV"
+
+    - name: Build Vehicle Framework for DevRelease
+      run: |
+        dotnet restore Vehicle-Framework/Source/Vehicles/Vehicles.sln \
+          /p:RefDir="$RimWorldDirectory/"
+        dotnet build Vehicle-Framework/Source/Vehicles/Vehicles.sln \
+          --configuration ReleaseTesting \
+          --no-restore \
+          /p:RefDir="$RimWorldDirectory/"
+        assemblies="Vehicle-Framework/1.7/Assemblies"
+        for assembly in CoreLib.dll DevTools.dll SmashTools.dll Test_Vehicles.dll Vehicles.dll; do
+          test -f "$assemblies/$assembly"
+        done
+
+    - name: Upload Vehicle Framework assemblies
+      uses: actions/upload-artifact@v7
+      with:
+        name: DevReleaseVehicleFrameworkAssemblies
+        path: Vehicle-Framework/1.7/Assemblies
+        if-no-files-found: error
+
   build:
     runs-on: windows-latest
+    needs: build_vehicle_framework
     env:
       Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
       VEHICLE_FRAMEWORK_WORKSHOP_ID: 3522907382
@@ -32,6 +107,12 @@ jobs:
         ref: develop
         path: Vehicle-Framework
         submodules: true
+
+    - name: Download Vehicle Framework assemblies
+      uses: actions/download-artifact@v8
+      with:
+        name: DevReleaseVehicleFrameworkAssemblies
+        path: Vehicle-Framework/1.7/Assemblies
         
     - name: Restore Cache
       id: cache-steam
@@ -76,15 +157,6 @@ jobs:
       with:
         dotnet-version: 10.0.x
 
-    - name: Build Vehicle Framework for DevRelease
-      run: |
-        dotnet restore Vehicle-Framework/Source/Vehicles/Vehicles.sln
-        dotnet build Vehicle-Framework/Source/Vehicles/Vehicles.sln --configuration ReleaseTesting --no-restore
-        $assemblies = "Vehicle-Framework/1.7/Assemblies"
-        @("CoreLib.dll", "DevTools.dll", "SmashTools.dll", "Test_Vehicles.dll", "Vehicles.dll") | ForEach-Object {
-          if (-not (Test-Path "$assemblies/$_")) { throw "Required Vehicle Framework assembly not found: $assemblies/$_" }
-        }
-    
     - name: Restore Dependencies
       run: |
         $vfFolder = Join-Path $env:GITHUB_WORKSPACE 'Vehicle-Framework'
