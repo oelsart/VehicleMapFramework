@@ -2,27 +2,28 @@
   <Configurations>
     <BuildType Name="Debug" />
     <BuildType Name="Dev" />
-    <BuildType Name="DevRelease" />
+    <BuildType Name="ReleaseTesting" />
     <BuildType Name="Release" />
     <Platform Name="Any CPU" />
     <Platform Name="ARM64" />
     <Platform Name="x64" />
   </Configurations>
   <Project Path="../../ManualHarmony/ManualHarmony.Runtime/ManualHarmony.Runtime.csproj">
-    <BuildType Solution="DevRelease|Any CPU" Project="false" />
+    <BuildType Solution="ReleaseTesting|Any CPU" Project="false" />
   </Project>
   <Project Path="../../ManualHarmony/ManualHarmony.Test/ManualHarmony.Test.csproj">
-    <BuildType Solution="DevRelease|*" Project="Debug" />
+    <BuildType Solution="ReleaseTesting|*" Project="Debug" />
   </Project>
   <Project Path="../../ManualHarmony/ManualHarmony/ManualHarmony.csproj">
-    <BuildType Solution="DevRelease|Any CPU" Project="false" />
+    <BuildType Solution="ReleaseTesting|Any CPU" Project="false" />
   </Project>
   <Project Path="../Test_NUnit/Test_NUnit.csproj">
-    <Build Solution="DevRelease|Any CPU" Project="false" />
+    <Build Solution="ReleaseTesting|Any CPU" Project="false" />
   </Project>
   <Project Path="../Test_VehicleMapFramework/Test_VehicleMapFramework.csproj">
     <Build Solution="Debug|Any CPU" Project="false" />
-    <Build Solution="DevRelease|Any CPU" Project="false" />
+    <Build Solution="Dev|Any CPU" Project="true" />
+    <Build Solution="ReleaseTesting|Any CPU" Project="true" />
     <Build Solution="Release|Any CPU" Project="false" />
   </Project>
   <Project Path="../VMF_AchtungPatch/VMF_AchtungPatch.csproj">

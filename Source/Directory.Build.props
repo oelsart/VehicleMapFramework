@@ -5,7 +5,7 @@
     <AssemblyVersion>1.7.0</AssemblyVersion>
     <AssemblyCopyright>Copyright ©OELS  2024-2026</AssemblyCopyright>
 
-    <Configurations>Debug;Dev;DevRelease;Release</Configurations>
+    <Configurations>Debug;Dev;Release;ReleaseTesting</Configurations>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
 
@@ -35,7 +35,7 @@
   </PropertyGroup>
   
   <PropertyGroup Condition="'$(VFFolder)'==''">
-    <VFFolder Condition="'$(Configuration)'=='Dev' or '$(Configuration)'=='DevRelease'">$(ModDir)..\Vehicle-Framework</VFFolder>
+    <VFFolder Condition="'$(Configuration)'=='Dev'">$(ModDir)..\Vehicle-Framework</VFFolder>
     <VFFolder Condition="'$(VFFolder)'==''">$(SteamWorkshopRoot)\3014915404</VFFolder>
   </PropertyGroup>
 
@@ -65,9 +65,8 @@
     <DefineConstants>UNITY_ASSERTIONS</DefineConstants>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'DevRelease|AnyCPU'">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'ReleaseTesting|AnyCPU'">
     <Optimize>true</Optimize>
-    <DefineConstants>DEV</DefineConstants>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|AnyCPU'">
