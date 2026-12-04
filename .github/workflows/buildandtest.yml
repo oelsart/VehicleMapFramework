@@ -297,6 +297,10 @@ jobs:
         test -f "$NUNITTEST"
         test -f "$DEVTOOLSTEST"
         test -f "$TEST_ASSEMBLIES/DevTools.TestAdapter.dll"
+        echo "0Harmony.dll candidates:"
+        find "$RimWorldDirectory" "$CI_SteamCMD_WorkShop" \
+          "$GITHUB_WORKSPACE/Vehicle-Framework" "$GITHUB_WORKSPACE/../VehicleMapFrameworkDev" \
+          -type f -name 0Harmony.dll -print -exec sha256sum {} \;
         dotnet test "$NUNITTEST" "$DEVTOOLSTEST" \
           --TestAdapterPath:"$TEST_ASSEMBLIES" \
           --logger:"trx;LogFileName=build_results.trx" \
