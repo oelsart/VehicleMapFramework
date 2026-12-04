@@ -321,7 +321,7 @@ jobs:
         <?xml version="1.0" encoding="utf-8"?>
         <RunSettings>
           <TestRunParameters>
-            <Parameter name="DevTools.PackageId" value="OELS.VehicleMapFramework" />
+            <Parameter name="DevTools.PackageId" value="OELS.VehicleMapFramework.Dev" />
             <Parameter name="DevTools.RimWorldExePath" value="$RimWorldDirectory/RimWorld" />
             <Parameter name="DevTools.WindowMode" value="Headless" />
           </TestRunParameters>
