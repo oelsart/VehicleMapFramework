@@ -21,6 +21,7 @@ jobs:
     env:
       Solution_Path: Source/VehicleMapFramework/VehicleMapFramework.slnx
       Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
+      VEHICLE_FRAMEWORK_WORKSHOP_ID: 3014915404
 
     steps:
     - name: Checkout
@@ -50,7 +51,7 @@ jobs:
           echo "::error::No numeric Workshop IDs found in $Workshop_IDs_File"
           exit 1
         fi
-        mod_ids+=(3014915404)
+        mod_ids+=($VEHICLE_FRAMEWORK_WORKSHOP_ID)
         echo "MOD_IDS=${mod_ids[*]}" >> "$GITHUB_ENV"
 
     - name: Restore Cache
@@ -107,7 +108,7 @@ jobs:
 
     - name: Restore Release Dependencies
       run: |
-        workshop_vf="$CI_SteamCMD_WorkShop/3014915404"
+        workshop_vf="$CI_SteamCMD_WorkShop/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
         test -f "$workshop_vf/1.7/Assemblies/Vehicles.dll"
         dotnet restore ${{ env.Solution_Path }} \
           /p:VFFolder="$workshop_vf"
@@ -117,7 +118,7 @@ jobs:
         dotnet build ${{ env.Solution_Path }} --configuration Release --no-restore \
           /p:CIBuild=true \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
-          /p:VFFolder="$CI_SteamCMD_WorkShop/3014915404" \
+          /p:VFFolder="$CI_SteamCMD_WorkShop/$VEHICLE_FRAMEWORK_WORKSHOP_ID" \
           /p:SkipPostBuild=true
 
     - name: Upload build artifacts
@@ -210,7 +211,8 @@ jobs:
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
-          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
+          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
+          /p:SkipPostBuild=true
 
     - name: Stage Dev mod for remote tests
       run: |
@@ -237,13 +239,13 @@ jobs:
         for mod_path in "$CI_SteamCMD_WorkShop"/*; do
           [ -d "$mod_path" ] || continue
           mod_id="${mod_path##*/}"
-          [ "$mod_id" = "3014915404" ] && continue
+          [ "$mod_id" = "$VEHICLE_FRAMEWORK_WORKSHOP_ID" ] && continue
           ln -s "$mod_path" "$workshop_dir/$mod_id"
         done
         ln -s "$GITHUB_WORKSPACE/Vehicle-Framework" "$mods_dir/Vehicle-Framework"
         ln -s "$GITHUB_WORKSPACE/../VehicleMapFrameworkDev" "$mods_dir/VehicleMapFrameworkDev"
         test -d "$workshop_dir/2023507013"
-        test ! -e "$workshop_dir/3014915404"
+        test ! -e "$workshop_dir/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
         test -f "$mods_dir/Vehicle-Framework/About/About.xml"
         test -f "$mods_dir/VehicleMapFrameworkDev/About/About.xml"
 

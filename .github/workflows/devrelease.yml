@@ -14,18 +14,10 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    
     env:
-      Solution_Name: VehicleMapFramework
-      Project_Path: Source/VehicleMapFramework/VehicleMapFramework.slnx
-      WorkshopMods: |
-        3522907382  # Vehicle Framework (Unstable)
-        2023507013  # Vanilla Expanded Framework
-        730936602   # Achtung!
-        3495749827  # Combat Extended (Dev)
-        836308268   # Dubs Bad Hygiene
-        1321849735  # Rimefeller
-      
+      Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
+      VEHICLE_FRAMEWORK_WORKSHOP_ID: 3522907382
+
     steps:
     - name: Checkout
       uses: actions/checkout@v7
@@ -53,39 +45,41 @@ jobs:
         
     - name: Install SteamCMD
       if: steps.cache-steam.outputs.cache-hit != 'true'
-      shell: powershell
+      shell: pwsh
       run: |
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        New-Item -ItemType Directory -Force -Path "Steam"
-        cd Steam
-        Invoke-WebRequest -Uri "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip" -OutFile "steamcmd.zip"
-        Expand-Archive -Path "steamcmd.zip" -DestinationPath "."
-        Remove-Item "steamcmd.zip"
-        
-    - name: Download Workshop Mods
-      shell: powershell
+        $steamRoot = Join-Path $env:GITHUB_WORKSPACE 'Steam'
+        New-Item -ItemType Directory -Force -Path $steamRoot | Out-Null
+        Invoke-WebRequest -Uri 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile (Join-Path $steamRoot 'steamcmd.zip')
+        Expand-Archive -Path (Join-Path $steamRoot 'steamcmd.zip') -DestinationPath $steamRoot -Force
+        Remove-Item (Join-Path $steamRoot 'steamcmd.zip')
+
+    - name: Download build dependencies
+      shell: pwsh
       run: |
-        $modIds = @"
-        ${{ env.WorkshopMods }}
-        "@ -split "`n" | ForEach-Object { $_.Split('#')[0].Trim() } | Where-Object { $_ -ne "" }
-        
-        $scriptPath = "steam_script.txt"
-        $commands = @("login anonymous")
+        $steamRoot = Join-Path $env:GITHUB_WORKSPACE 'Steam'
+        $modIds = Get-Content $env:Workshop_IDs_File | ForEach-Object {
+          if ($_ -match '^\s*[^:#]+:\s*(\d+)\s*(?:#.*)?$') { $Matches[1] }
+        }
+        if (-not $modIds) { throw "No numeric Workshop IDs found in $env:Workshop_IDs_File" }
+        $modIds += $env:VEHICLE_FRAMEWORK_WORKSHOP_ID
+        $commands = @('login anonymous')
         foreach ($id in $modIds) {
-            $commands += "workshop_download_item 294100 $id validate"
+          $commands += "workshop_download_item 294100 $id validate"
         }
-        $commands += "quit"
-        $commands | Out-File -FilePath $scriptPath -Encoding ascii
-        
-        & "./Steam/steamcmd.exe" +runscript "../steam_script.txt"
-        
-        $LastExitCode = 0        
-        if (Test-Path "Steam/steamapps/workshop/content/294100") {
-            Write-Host "Workshop content verified."
-        } else {
-            exit 1
+        $commands += 'quit'
+        $scriptPath = Join-Path $steamRoot 'steam_script.txt'
+        $commands | Set-Content -Path $scriptPath -Encoding ascii
+        & (Join-Path $steamRoot 'steamcmd.exe') +runscript $scriptPath
+        if ($LASTEXITCODE -ne 0) { throw "SteamCMD failed with exit code $LASTEXITCODE" }
+
+        $workshopRoot = Join-Path $steamRoot 'steamapps/workshop/content/294100'
+        foreach ($id in $modIds) {
+          if (-not (Test-Path (Join-Path $workshopRoot $id))) {
+            throw "Workshop item $id was not downloaded"
+          }
         }
-    
+        "STEAM_WORKSHOP_ROOT=$workshopRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
     - name: Install .NET
       uses: actions/setup-dotnet@v6
       with:
@@ -106,7 +100,7 @@ jobs:
     
     - name: Build DLL
       run: |
-        $workshopRoot = "$pwd/Steam/steamapps/workshop/content/294100"
+        $workshopRoot = $env:STEAM_WORKSHOP_ROOT
         dotnet build Source/VehicleMapFramework/VehicleMapFramework.slnx -c DevRelease --no-restore /p:CIBuild=true /p:SteamWorkshopRoot=$workshopRoot
     
     - name: Move dev folder
@@ -148,6 +142,7 @@ jobs:
 
     env:
       Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
+      VEHICLE_FRAMEWORK_WORKSHOP_ID: 3014915404
 
     steps:
       - name: Checkout
@@ -183,7 +178,7 @@ jobs:
           cd ~/Steam
           curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar zxvf -
 
-      - name: Download Workshop Mods
+      - name: Download build dependencies
         run: |
           mkdir -p ~/Steam/steamapps/workshop/content/294100
 
@@ -267,12 +262,11 @@ jobs:
           for mod_path in "$CI_SteamCMD_WorkShop"/*; do
             [ -d "$mod_path" ] || continue
             mod_id="${mod_path##*/}"
-            [ "$mod_id" = "3014915404" ] && continue
+            [ "$mod_id" = "$VEHICLE_FRAMEWORK_WORKSHOP_ID" ] && continue
             ln -s "$mod_path" "$workshop_dir/$mod_id"
           done
           ln -s "$GITHUB_WORKSPACE/Vehicle-Framework" "$mods_dir/Vehicle-Framework"
-          test -d "$workshop_dir/2023507013"
-          test ! -e "$workshop_dir/3014915404"
+          test ! -e "$workshop_dir/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
           test -f "$mods_dir/VehicleMapFrameworkDev/About/About.xml"
           test -f "$mods_dir/Vehicle-Framework/About/About.xml"
 
@@ -362,6 +356,7 @@ jobs:
           reporter: dotnet-trx
     
   deploy:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     needs: test
     environment: Steam
