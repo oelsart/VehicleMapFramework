@@ -52,6 +52,8 @@ public class ZiplineEnd : ThingWithComps, IZiplineEnd
     if (def.drawerType == DrawerType.RealtimeOnly && launchVerb is { caster.Spawned: true })
     {
       var rotation = (drawLoc - launchVerb.caster.DrawPos).AngleFlat();
+      if (this.IsOnNonFocusedVehicleMapOf(out var vehicle))
+        rotation -= vehicle.Rotation.AsAngle + vehicle.Angle * 2f;
       Graphic.Draw(drawLoc, Rot4.North, this, rotation);
     }
 
