@@ -230,7 +230,7 @@ jobs:
         bash "$GITHUB_WORKSPACE/.github/scripts/stage-workshop-mods.sh" \
           "$CI_SteamCMD_WorkShop" "$mods_dir"
         test -d "$mods_dir/2009463077"
-        test -f "$mods_dir/3014915404/About/About.xml"
+        test -f "$mods_dir/Vehicle-Framework/About/About.xml"
 
     - name: Build Vehicle Framework for test adapter
       run: |
