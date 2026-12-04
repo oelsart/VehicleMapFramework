@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<Config>
+  <log>
+    <verboseLogging>true</verboseLogging>
+  </log>
+
+  <preTestActions>
+    <li>Vehicles.TestActions.RefocusMap</li>
+  </preTestActions>
+  
+  <postTestActions>
+    <li>Vehicles.TestActions.EmptyWorldAndMapOfVehicles</li>
+    <li>Vehicles.TestActions.ClearVanillaVehiclesExpandedTrackerCache</li>
+  </postTestActions>
+</Config>

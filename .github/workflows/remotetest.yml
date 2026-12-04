@@ -182,6 +182,7 @@ jobs:
         done
         mkdir -p "$dev_mod/About"
         cp -a "$GITHUB_WORKSPACE/Dev/About/." "$dev_mod/About/"
+        cp -a "$GITHUB_WORKSPACE/Dev/Configs/." "$dev_mod/Configs/"
         cp "$GITHUB_WORKSPACE/Dev/LoadFolders.xml" "$dev_mod/LoadFolders.xml"
         cp "$GITHUB_WORKSPACE/LICENSE" "$dev_mod/LICENSE"
         cp "$GITHUB_WORKSPACE/LICENSE.VehicleFramework" "$dev_mod/LICENSE.VehicleFramework"
@@ -250,7 +251,7 @@ jobs:
           <TestRunParameters>
             <Parameter name="DevTools.PackageId" value="OELS.VehicleMapFramework.Dev" />
             <Parameter name="DevTools.RimWorldExePath" value="$RimWorldDirectory/RimWorld" />
-            <Parameter name="DevTools.WindowMode" value="Windowed" />
+            <Parameter name="DevTools.WindowMode" value="Headless" />
           </TestRunParameters>
         </RunSettings>
         EOF
