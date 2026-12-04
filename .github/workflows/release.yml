@@ -116,6 +116,7 @@ jobs:
         fi
 
     - name: Upload inspection artifacts
+      id: upload_mod
       uses: actions/upload-artifact@v7
       with:
         name: VehicleMapFramework
@@ -132,7 +133,7 @@ jobs:
     - name: Download packaged mod for testing
       uses: actions/download-artifact@v8
       with:
-        name: VehicleMapFramework
+        artifact-ids: ${{ steps.upload_mod.outputs.artifact-id }}
         path: ${{ runner.temp }}/release-mod/VehicleMapFramework
 
     - name: Install Release mod and test config
@@ -209,6 +210,7 @@ jobs:
           /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT"
 
     - name: Run Release Tests
+      id: run_release_tests
       run: |
         nunit_test="$GITHUB_WORKSPACE/Source/Test_NUnit/bin/ReleaseTesting/net10.0/Test_NUnit.dll"
         test_assemblies="$RimWorldDirectory/Mods/VehicleMapFramework/Test/Assemblies"
@@ -226,7 +228,7 @@ jobs:
 
     - name: Upload Release Test Results
       uses: actions/upload-artifact@v7
-      if: always()
+      if: always() && steps.run_release_tests.outcome != 'skipped'
       with:
         name: ReleaseTestResults
         path: |
@@ -235,7 +237,7 @@ jobs:
 
     - name: Release Test Report
       uses: dorny/test-reporter@v3
-      if: always()
+      if: always() && steps.run_release_tests.outcome != 'skipped'
       with:
         name: Release Tests
         path: "**/release_results.trx"
@@ -253,7 +255,7 @@ jobs:
       uses: actions/download-artifact@v8
       with:
         name: VehicleMapFramework
-        path: VehicleMapFramework
+        path: release-artifact/VehicleMapFramework
 
     - name: Package GitHub Release asset
       run: |
