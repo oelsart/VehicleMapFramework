@@ -53,22 +53,13 @@ jobs:
         }
         if (-not $modIds) { throw "No numeric Workshop IDs found in $env:Workshop_IDs_File" }
         $modIds += $env:VEHICLE_FRAMEWORK_WORKSHOP_ID
-        $commands = @('login anonymous')
-        foreach ($id in $modIds) {
-          $commands += "workshop_download_item 294100 $id validate"
-        }
-        $commands += 'quit'
-        $scriptPath = Join-Path $steamRoot 'steam_script.txt'
-        $commands | Set-Content -Path $scriptPath -Encoding ascii
-        & (Join-Path $steamRoot 'steamcmd.exe') +runscript $scriptPath
-        if ($LASTEXITCODE -ne 0) { throw "SteamCMD failed with exit code $LASTEXITCODE" }
-
         $workshopRoot = Join-Path $steamRoot 'steamapps/workshop/content/294100'
-        foreach ($id in $modIds) {
-          if (-not (Test-Path (Join-Path $workshopRoot $id))) {
-            throw "Workshop item $id was not downloaded"
-          }
-        }
+        $downloadScript = Join-Path $env:GITHUB_WORKSPACE '.github/scripts/download-workshop-mods.ps1'
+        & $downloadScript `
+          -SteamCmdPath (Join-Path $steamRoot 'steamcmd.exe') `
+          -WorkshopRoot $workshopRoot `
+          -AppId 294100 `
+          -ModIds $modIds
         $vfAssemblies = Join-Path $workshopRoot (Join-Path $env:VEHICLE_FRAMEWORK_WORKSHOP_ID '1.7/Assemblies')
         if (-not (Test-Path (Join-Path $vfAssemblies 'Vehicles.dll'))) {
           throw 'Vehicle Framework 1.7 assemblies were not downloaded'

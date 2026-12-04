@@ -62,22 +62,13 @@ jobs:
         }
         if (-not $modIds) { throw "No numeric Workshop IDs found in $env:Workshop_IDs_File" }
         $modIds += $env:VEHICLE_FRAMEWORK_WORKSHOP_ID
-        $commands = @('login anonymous')
-        foreach ($id in $modIds) {
-          $commands += "workshop_download_item 294100 $id validate"
-        }
-        $commands += 'quit'
-        $scriptPath = Join-Path $steamRoot 'steam_script.txt'
-        $commands | Set-Content -Path $scriptPath -Encoding ascii
-        & (Join-Path $steamRoot 'steamcmd.exe') +runscript $scriptPath
-        if ($LASTEXITCODE -ne 0) { throw "SteamCMD failed with exit code $LASTEXITCODE" }
-
         $workshopRoot = Join-Path $steamRoot 'steamapps/workshop/content/294100'
-        foreach ($id in $modIds) {
-          if (-not (Test-Path (Join-Path $workshopRoot $id))) {
-            throw "Workshop item $id was not downloaded"
-          }
-        }
+        $downloadScript = Join-Path $env:GITHUB_WORKSPACE '.github/scripts/download-workshop-mods.ps1'
+        & $downloadScript `
+          -SteamCmdPath (Join-Path $steamRoot 'steamcmd.exe') `
+          -WorkshopRoot $workshopRoot `
+          -AppId 294100 `
+          -ModIds $modIds
         "STEAM_WORKSHOP_ROOT=$workshopRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
     - name: Install .NET
@@ -187,27 +178,12 @@ jobs:
 
       - name: Download build dependencies
         run: |
-          mkdir -p ~/Steam/steamapps/workshop/content/294100
-
           read -r -a mod_ids <<< "$MOD_IDS"
-          {
-            echo "login anonymous"
-            for mod_id in "${mod_ids[@]}"; do
-              echo "workshop_download_item 294100 $mod_id validate"
-            done
-            echo "quit"
-          } > steam_script.txt
+          workshop_root="$HOME/Steam/steamapps/workshop/content/294100"
+          bash "$GITHUB_WORKSPACE/.github/scripts/download-workshop-mods.sh" \
+            "$HOME/Steam/steamcmd.sh" "$workshop_root" 294100 "${mod_ids[@]}"
 
-          ~/Steam/steamcmd.sh +runscript "$(pwd)/steam_script.txt"
-
-          echo "CI_SteamCMD_WorkShop=$HOME/Steam/steamapps/workshop/content/294100" >> "$GITHUB_ENV"
-
-          for mod_id in "${mod_ids[@]}"; do
-            if [ ! -d "$HOME/Steam/steamapps/workshop/content/294100/$mod_id" ]; then
-              echo "::error::Workshop item $mod_id was not downloaded"
-              exit 1
-            fi
-          done
+          echo "CI_SteamCMD_WorkShop=$workshop_root" >> "$GITHUB_ENV"
 
       - name: Stage RimWorld assemblies from image
         env:
