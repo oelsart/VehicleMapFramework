@@ -97,9 +97,7 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         name: VehicleMapFramework-Release
-        path: |
-          VehicleMapFramework
-          VehicleMapFramework-${{ env.RELEASE_VERSION }}.zip
+        path: VehicleMapFramework-${{ env.RELEASE_VERSION }}.zip
         if-no-files-found: error
 
   test:
@@ -114,6 +112,7 @@ jobs:
       uses: actions/checkout@v7
       with:
         submodules: true
+        fetch-depth: 0
 
     - name: Checkout Vehicle Framework
       uses: actions/checkout@v7
@@ -195,6 +194,12 @@ jobs:
       with:
         name: VehicleMapFramework-Release
         path: ${{ runner.temp }}/release-artifact
+
+    - name: Extract Release package
+      run: |
+        mkdir -p "$RUNNER_TEMP/release-artifact/VehicleMapFramework"
+        unzip -q "$RUNNER_TEMP"/release-artifact/VehicleMapFramework-*.zip \
+          -d "$RUNNER_TEMP/release-artifact/VehicleMapFramework"
 
     - name: Install Release mod and test config
       run: |
@@ -327,6 +332,12 @@ jobs:
       with:
         name: VehicleMapFramework-Release
         path: release-artifact
+
+    - name: Extract release package
+      run: |
+        mkdir -p release-artifact/VehicleMapFramework
+        unzip -q release-artifact/VehicleMapFramework-*.zip \
+          -d release-artifact/VehicleMapFramework
 
     - name: Validate Workshop configuration
       run: |
