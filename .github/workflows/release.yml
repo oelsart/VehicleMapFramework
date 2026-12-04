@@ -253,7 +253,7 @@ jobs:
       uses: actions/download-artifact@v8
       with:
         name: VehicleMapFramework
-        path: release-artifact/VehicleMapFramework
+        path: VehicleMapFramework
 
     - name: Package GitHub Release asset
       run: |

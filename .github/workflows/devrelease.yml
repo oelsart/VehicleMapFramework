@@ -201,6 +201,7 @@ jobs:
         test -f "$TEST_ASSEMBLIES/DevTools.TestAdapter.dll"
         dotnet test "$NUNITTEST" "$DEVTOOLSTEST" \
           --TestAdapterPath:"$TEST_ASSEMBLIES" \
+          --configuration Dev \
           --logger:"trx;LogFileName=devrelease_results.trx" \
           --logger:"console;verbosity=normal" \
           --Settings:"$RUNNER_TEMP/devrelease.runsettings" \
