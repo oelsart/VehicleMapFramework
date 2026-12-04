@@ -16,6 +16,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+    - name: Checkout VehicleMapFramework
+      uses: actions/checkout@v7
+
     - name: Checkout Vehicle Framework
       uses: actions/checkout@v7
       with:
