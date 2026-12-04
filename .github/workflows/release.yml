@@ -211,11 +211,14 @@ jobs:
       run: |
         mods_dir="$RimWorldDirectory/Mods"
         mkdir -p "$mods_dir"
+        echo "LocalModsRoot=$mods_dir" >> "$GITHUB_ENV"
         cp -a "$RUNNER_TEMP/release-artifact/VehicleMapFramework/." "$mods_dir/VehicleMapFramework/"
         mkdir -p "$mods_dir/VehicleMapFramework/Configs"
         mkdir -p "$mods_dir/VehicleMapFramework/Test/Assemblies"
         cp Dev/Configs/UnitTestConfig.xml "$mods_dir/VehicleMapFramework/Configs/UnitTestConfig.xml"
         test -f "$mods_dir/VehicleMapFramework/About/About.xml"
+        ln -s "$GITHUB_WORKSPACE/Vehicle-Framework" "$mods_dir/Vehicle-Framework"
+        test -f "$mods_dir/Vehicle-Framework/1.7/Assemblies/DevTools.dll"
         sed 's/oels\.vehiclemapframework\.dev/oels.vehiclemapframework/g' \
           Dev/ModsConfig.xml > "$RUNNER_TEMP/ModsConfig.xml"
 
