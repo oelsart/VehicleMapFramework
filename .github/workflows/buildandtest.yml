@@ -132,52 +132,11 @@ jobs:
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        set -euo pipefail
-        image_base="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rimworld-game"
-        image="$image_base:latest"
-        echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-        if ! docker pull "$image"; then
-          registry_token="$(curl --fail --silent --show-error --location \
-            --user "$GITHUB_ACTOR:$GH_TOKEN" \
-            "https://ghcr.io/token?scope=repository:${GITHUB_REPOSITORY_OWNER,,}/rimworld-game:pull" | jq -er '.token')"
-          version_tag="$(curl --fail --silent --show-error --location \
-            --header "Authorization: Bearer $registry_token" \
-            "https://ghcr.io/v2/${GITHUB_REPOSITORY_OWNER,,}/rimworld-game/tags/list" \
-            | jq -r '.tags[]? | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' \
-            | sort -V | tail -n 1)"
-          if [ -z "$version_tag" ]; then
-            echo "::error::No versioned RimWorld image tag is available"
-            exit 1
-          fi
-          image="$image_base:$version_tag"
-          echo "The latest alias is missing; using versioned image $image"
-          docker pull "$image"
-        fi
-
-        container_id="$(docker create "$image")"
-        game_root="$RUNNER_TEMP/rimworld"
-        mkdir -p "$game_root"
-        docker cp "$container_id:/game/." "$game_root/"
-        docker rm "$container_id" >/dev/null
-
-        for assembly in Assembly-CSharp.dll RimWorld.dll UnityStubs.dll Waylith.dll Waylith.Injection.dll; do
-          test -f "$game_root/$assembly"
-        done
-        test -x "$game_root/RimWorld"
-        echo "RimWorldDirectory=$game_root" >> "$GITHUB_ENV"
+        bash "$GITHUB_WORKSPACE/.github/scripts/stage-rimworld-image.sh"
 
     - name: Build Vehicle Framework for tests
       run: |
-        dotnet restore Vehicle-Framework/Source/Vehicles/Vehicles.sln \
-          /p:RefDir="$RimWorldDirectory/"
-        dotnet build Vehicle-Framework/Source/Vehicles/Vehicles.sln \
-          --configuration ReleaseTesting \
-          --no-restore \
-          /p:RefDir="$RimWorldDirectory/"
-        assemblies="Vehicle-Framework/1.7/Assemblies"
-        for assembly in CoreLib.dll DevTools.dll SmashTools.dll Test_Vehicles.dll Vehicles.dll; do
-          test -f "$assemblies/$assembly"
-        done
+        bash "$GITHUB_WORKSPACE/.github/scripts/build-vf-test-assemblies.sh"
 
     - name: Build Vehicle Map Framework for tests
       run: |
@@ -284,10 +243,6 @@ jobs:
         test -f "$NUNITTEST"
         test -f "$DEVTOOLSTEST"
         test -f "$TEST_ASSEMBLIES/DevTools.TestAdapter.dll"
-        echo "0Harmony.dll candidates:"
-        find "$RimWorldDirectory" "$CI_SteamCMD_WorkShop" \
-          "$GITHUB_WORKSPACE/Vehicle-Framework" "$GITHUB_WORKSPACE/../VehicleMapFrameworkDev" \
-          -type f -name 0Harmony.dll -print -exec sha256sum {} \;
         dotnet test "$NUNITTEST" "$DEVTOOLSTEST" \
           --TestAdapterPath:"$TEST_ASSEMBLIES" \
           --logger:"trx;LogFileName=build_results.trx" \

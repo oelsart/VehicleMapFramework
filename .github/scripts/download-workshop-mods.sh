@@ -51,7 +51,6 @@ for ((attempt = 1; attempt <= max_attempts; attempt++)); do
   else
     steamcmd_status=$?
   fi
-  cat "$log_path"
   if ((steamcmd_status != 0)); then
     echo "::warning::SteamCMD exited with code $steamcmd_status; checking downloaded files."
   fi
@@ -62,6 +61,9 @@ for ((attempt = 1; attempt <= max_attempts; attempt++)); do
       remaining_ids+=("$mod_id")
     fi
   done
+  if ((steamcmd_status != 0)) || ((${#remaining_ids[@]} > 0)); then
+    tail -n 40 "$log_path"
+  fi
   if ((${#remaining_ids[@]} == 0)); then
     echo "All requested Workshop items are present."
     exit 0

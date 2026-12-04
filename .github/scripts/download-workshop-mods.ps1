@@ -56,12 +56,14 @@ try {
     $output = & $SteamCmdPath +runscript $scriptPath 2>&1
     $steamCmdExitCode = $LASTEXITCODE
     $global:LASTEXITCODE = 0
-    $output | ForEach-Object { Write-Host $_ }
     if ($steamCmdExitCode -ne 0) {
       Write-Warning "SteamCMD exited with code $steamCmdExitCode; checking downloaded files."
     }
 
     $remainingIds = @($missingIds | Where-Object { -not (Test-WorkshopItemDownloaded $_) })
+    if ($steamCmdExitCode -ne 0 -or $remainingIds.Count -gt 0) {
+      $output | Select-Object -Last 40 | ForEach-Object { Write-Host $_ }
+    }
     if ($remainingIds.Count -eq 0) {
       Write-Host 'All requested Workshop items are present.'
       return
