@@ -31,7 +31,7 @@ jobs:
       with:
         repository: SmashPhil/Vehicle-Framework
         ref: develop
-        path: ../Vehicle-Framework
+        path: Vehicle-Framework
         submodules: true
 
     - name: Install .NET
@@ -141,13 +141,13 @@ jobs:
 
     - name: Build Vehicle Framework for testing
       run: |
-        dotnet restore ../Vehicle-Framework/Source/Vehicles/Vehicles.sln \
+        dotnet restore Vehicle-Framework/Source/Vehicles/Vehicles.sln \
           /p:RefDir="$RimWorldDirectory/"
-        dotnet build ../Vehicle-Framework/Source/Vehicles/Vehicles.sln \
+        dotnet build Vehicle-Framework/Source/Vehicles/Vehicles.sln \
           --configuration ReleaseTesting \
           --no-restore \
           /p:RefDir="$RimWorldDirectory/"
-        assemblies="../Vehicle-Framework/1.7/Assemblies"
+        assemblies="Vehicle-Framework/1.7/Assemblies"
         for assembly in CoreLib.dll DevTools.dll SmashTools.dll Test_Vehicles.dll Vehicles.dll; do
           test -f "$assemblies/$assembly"
         done
@@ -157,11 +157,13 @@ jobs:
         dotnet restore ${{ env.Solution_Path }} \
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+          /p:VFFolder="Vehicle-Framework"
         dotnet restore Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+          /p:VFFolder="Vehicle-Framework"
 
     - name: Build Solution
       run: |
@@ -169,6 +171,7 @@ jobs:
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+          /p:VFFolder="Vehicle-Framework"
           /p:SkipCopyToDev=true \
           /p:SkipPostBuild=true
 
@@ -200,7 +203,7 @@ jobs:
       run: |
         test_assemblies="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies"
         mkdir -p "$test_assemblies"
-        dotnet build ../Vehicle-Framework/DevTools/DevTools.TestAdapter/DevTools.TestAdapter.csproj \
+        dotnet build Vehicle-Framework/DevTools/DevTools.TestAdapter/DevTools.TestAdapter.csproj \
           --configuration Release \
           /p:OutDir="$test_assemblies/"
         test -f "$test_assemblies/DevTools.TestAdapter.dll"

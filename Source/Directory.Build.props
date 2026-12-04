@@ -32,6 +32,9 @@
   
   <PropertyGroup>
     <SteamWorkshopRoot Condition="'$(SteamWorkshopRoot)'==''">$(RefDir)..\..\workshop\content\294100</SteamWorkshopRoot>
+  </PropertyGroup>
+  
+  <PropertyGroup Condition="'$(VFFolder)'==''">
     <VFFolder Condition="'$(Configuration)'=='Dev' or '$(Configuration)'=='DevRelease'">$(ModDir)..\Vehicle-Framework</VFFolder>
     <VFFolder Condition="'$(VFFolder)'==''">$(SteamWorkshopRoot)\3014915404</VFFolder>
   </PropertyGroup>
