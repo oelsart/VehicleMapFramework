@@ -2,8 +2,6 @@
   <PropertyGroup>
     <RootNamespace>VehicleMapFramework</RootNamespace>
     <OutDir>$(ModDir)\1.7\_Rimefeller\Assemblies\</OutDir>
-    <Configurations>Debug;Dev;Release;DevRelease</Configurations>
-    <Platforms>AnyCPU</Platforms>
   </PropertyGroup>
   
   <ItemGroup>
@@ -11,9 +9,6 @@
       <HintPath>$(SteamWorkshopRoot)\1321849735\1.7\Assemblies\Rimefeller.dll</HintPath>
       <Private>False</Private>
     </Reference>
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Krafs.Rimworld.Ref" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\VehicleMapFramework\VehicleMapFramework.csproj">

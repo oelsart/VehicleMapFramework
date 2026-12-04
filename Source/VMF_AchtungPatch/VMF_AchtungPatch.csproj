@@ -2,8 +2,6 @@
   <PropertyGroup>
     <RootNamespace>VehicleMapFramework</RootNamespace>
     <OutDir>$(ModDir)\1.7\_Achtung\Assemblies\</OutDir>
-    <Configurations>Debug;Dev;Release;DevRelease</Configurations>
-    <Platforms>AnyCPU</Platforms>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,20 +14,6 @@
     <ProjectReference Include="..\VehicleMapFramework\VehicleMapFramework.csproj">
       <Private>False</Private>
     </ProjectReference>
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(Configuration)'=='Release'or'$(Configuration)'=='Debug'">
-    <Reference Include="SmashTools">
-      <HintPath>$(SteamWorkshopRoot)\3014915404\1.7\Assemblies\SmashTools.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Vehicles">
-      <HintPath>$(SteamWorkshopRoot)\3014915404\1.7\Assemblies\Vehicles.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Krafs.Rimworld.Ref" />
   </ItemGroup>
 
   <!-- Manual Patches -->

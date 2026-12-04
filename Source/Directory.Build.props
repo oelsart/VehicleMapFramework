@@ -5,7 +5,7 @@
     <AssemblyVersion>1.7.0</AssemblyVersion>
     <AssemblyCopyright>Copyright ©OELS  2024-2026</AssemblyCopyright>
 
-    <Configurations>Debug;Dev;Release</Configurations>
+    <Configurations>Debug;Dev;DevRelease;Release</Configurations>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
 
@@ -31,48 +31,27 @@
   </PropertyGroup>
   
   <PropertyGroup>
-    <SteamWorkshopRoot Condition="'$(SteamWorkshopRoot)' == ''">E:\Program Files (x86)\Steam\steamapps\workshop\content\294100</SteamWorkshopRoot>
-  </PropertyGroup>
-  <PropertyGroup>
-    <VFUnstableFolder>$(ModDir)\Vehicle-Framework</VFUnstableFolder>
+    <SteamWorkshopRoot Condition="'$(SteamWorkshopRoot)'==''">$(RefDir)..\..\workshop\content\294100</SteamWorkshopRoot>
+    <VFFolder Condition="'$(Configuration)'=='Dev' or '$(Configuration)'=='DevRelease'">$(ModDir)..\Vehicle-Framework</VFFolder>
+    <VFFolder Condition="'$(VFFolder)'==''">$(SteamWorkshopRoot)\3014915404</VFFolder>
   </PropertyGroup>
 
-  <ItemGroup Condition="('$(MSBuildProjectName)' == 'VehicleMapFramework' or '$(MSBuildProjectName)' == 'VMF_AchtungPatch' or '$(MSBuildProjectName)' == 'VMF_CEPatch' or '$(MSBuildProjectName)' == 'VMF_VEFCompat') and ('$(Configuration)' == 'Dev' or '$(Configuration)' == 'DevRelease')">
-    <Reference Include="SmashTools">
-      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\SmashTools.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Vehicles">
-      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\Vehicles.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-  </ItemGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'VehicleMapFramework' and ('$(Configuration)' == 'Dev' or '$(Configuration)' == 'DevRelease')">
+  <ItemGroup>
     <Reference Include="CoreLib">
-      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\CoreLib.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-  </ItemGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Test_VehicleMapFramework'">
-    <Reference Include="DevTools">
-      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\DevTools.dll</HintPath>
+      <HintPath>$(VFFolder)\1.7\Assemblies\CoreLib.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="SmashTools">
-      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\SmashTools.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Test_Vehicles">
-      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\Test_Vehicles.dll</HintPath>
+      <HintPath>$(VFFolder)\1.7\Assemblies\SmashTools.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Vehicles">
-      <HintPath>$(VFUnstableFolder)\1.7\Assemblies\Vehicles.dll</HintPath>
+      <HintPath>$(VFFolder)\1.7\Assemblies\Vehicles.dll</HintPath>
       <Private>False</Private>
     </Reference>
   </ItemGroup>
 
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|AnyCPU'">
     <Optimize>false</Optimize>
     <DebugType>full</DebugType>
     <DefineConstants>UNITY_ASSERTIONS</DefineConstants>
@@ -88,7 +67,7 @@
     <DefineConstants>DEV</DefineConstants>
   </PropertyGroup>
 
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|AnyCPU'">
     <Optimize>true</Optimize>
   </PropertyGroup>
 </Project>

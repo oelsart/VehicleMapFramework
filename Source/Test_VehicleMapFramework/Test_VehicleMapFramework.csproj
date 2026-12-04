@@ -4,7 +4,6 @@
     <OutDir>$(ModDir)..\VehicleMapFrameworkDev\Test\Assemblies\</OutDir>
     <GenerateDependencyFile>true</GenerateDependencyFile>
     <RunSettingsFilePath>..\..\.runsettings</RunSettingsFilePath>
-    <Configurations>Debug;Dev;Release;DevRelease</Configurations>
     <Platforms>AnyCPU</Platforms>
   </PropertyGroup>
   
@@ -12,10 +11,17 @@
     <ProjectReference Include="..\VehicleMapFramework\VehicleMapFramework.csproj">
       <Private>False</Private>
     </ProjectReference>
+    <Reference Include="DevTools">
+      <HintPath>$(VFFolder)\1.7\Assemblies\DevTools.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Test_Vehicles">
+      <HintPath>$(VFFolder)\1.7\Assemblies\Test_Vehicles.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Krafs.Rimworld.Ref" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
   </ItemGroup>
 </Project>
