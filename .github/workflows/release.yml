@@ -12,8 +12,46 @@ permissions:
   packages: read
 
 jobs:
+  build_vehicle_framework:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout VehicleMapFramework
+      uses: actions/checkout@v7
+
+    - name: Checkout Vehicle Framework
+      uses: actions/checkout@v7
+      with:
+        repository: SmashPhil/Vehicle-Framework
+        ref: develop
+        path: Vehicle-Framework
+        submodules: true
+
+    - name: Install .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Stage RimWorld assemblies from image
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        bash "$GITHUB_WORKSPACE/.github/scripts/stage-rimworld-image.sh"
+
+    - name: Build Vehicle Framework test assemblies
+      run: |
+        bash "$GITHUB_WORKSPACE/.github/scripts/build-vf-test-assemblies.sh"
+
+    - name: Upload Vehicle Framework assemblies
+      uses: actions/upload-artifact@v7
+      with:
+        name: ReleaseVehicleFrameworkAssemblies
+        path: Vehicle-Framework/1.7/Assemblies
+        if-no-files-found: error
+
   build:
     runs-on: windows-latest
+    needs: build_vehicle_framework
     env:
       RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
       Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
@@ -25,6 +63,20 @@ jobs:
       with:
         submodules: true
         fetch-depth: 0
+
+    - name: Checkout Vehicle Framework
+      uses: actions/checkout@v7
+      with:
+        repository: SmashPhil/Vehicle-Framework
+        ref: develop
+        path: Vehicle-Framework
+        submodules: true
+
+    - name: Download Vehicle Framework assemblies
+      uses: actions/download-artifact@v8
+      with:
+        name: ReleaseVehicleFrameworkAssemblies
+        path: Vehicle-Framework/1.7/Assemblies
 
     - name: Install .NET
       uses: actions/setup-dotnet@v6
@@ -97,16 +149,19 @@ jobs:
       shell: pwsh
       run: |
         dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx `
+          /p:Configuration=ReleaseTesting `
           /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
-          /p:VFFolder="$env:STEAM_WORKSHOP_ROOT/$env:VEHICLE_FRAMEWORK_WORKSHOP_ID"
-        if ($LASTEXITCODE -ne 0) { throw 'Restore failed' }
+          /p:VFFolder="$env:STEAM_WORKSHOP_ROOT/$env:VEHICLE_FRAMEWORK_WORKSHOP_ID" `
+          /p:TestVFFolder="$env:GITHUB_WORKSPACE/Vehicle-Framework"
+        if ($LASTEXITCODE -ne 0) { throw 'ReleaseTesting restore failed' }
         dotnet build Source/VehicleMapFramework/VehicleMapFramework.slnx `
-          --configuration Release --no-restore `
+          --configuration ReleaseTesting --no-restore `
           /p:CIBuild=true `
           /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
           /p:VFFolder="$env:STEAM_WORKSHOP_ROOT/$env:VEHICLE_FRAMEWORK_WORKSHOP_ID" `
+          /p:TestVFFolder="$env:GITHUB_WORKSPACE/Vehicle-Framework" `
           /p:SkipPostBuild=true
-        if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
+        if ($LASTEXITCODE -ne 0) { throw 'ReleaseTesting build failed' }
 
         if ($env:RELEASE_VERSION -notmatch '^[A-Za-z0-9._-]+$') {
           throw "Invalid version label: $env:RELEASE_VERSION"
@@ -148,6 +203,12 @@ jobs:
         ref: develop
         path: Vehicle-Framework
         submodules: true
+
+    - name: Download Vehicle Framework assemblies
+      uses: actions/download-artifact@v8
+      with:
+        name: ReleaseVehicleFrameworkAssemblies
+        path: Vehicle-Framework/1.7/Assemblies
 
     - name: Install .NET
       uses: actions/setup-dotnet@v6
@@ -231,10 +292,6 @@ jobs:
           "$CI_SteamCMD_WorkShop" "$mods_dir"
         test -d "$mods_dir/2009463077"
         test -f "$mods_dir/Vehicle-Framework/About/About.xml"
-
-    - name: Build Vehicle Framework for test adapter
-      run: |
-        bash "$GITHUB_WORKSPACE/.github/scripts/build-vf-test-assemblies.sh"
 
     - name: Build Vehicle Map Framework Release test assemblies
       run: |

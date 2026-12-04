@@ -150,11 +150,11 @@ jobs:
           }
         }
         dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx `
-          /p:Configuration=ReleaseTesting `
+          /p:Configuration=Dev `
           /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
           /p:VFFolder="$workshopVfFolder" `
           /p:TestVFFolder="$vfFolder"
-        if ($LASTEXITCODE -ne 0) { throw 'ReleaseTesting restore failed' }
+        if ($LASTEXITCODE -ne 0) { throw 'Dev restore failed' }
     
     - name: Build DLL
       run: |
@@ -162,15 +162,23 @@ jobs:
         $vfFolder = Join-Path $env:GITHUB_WORKSPACE 'Vehicle-Framework'
         $workshopVfFolder = Join-Path $workshopRoot $env:VEHICLE_FRAMEWORK_WORKSHOP_ID
         dotnet build Source/VehicleMapFramework/VehicleMapFramework.slnx `
-          --configuration ReleaseTesting --no-restore `
+          --configuration Dev --no-restore `
           /p:CIBuild=true `
           /p:SteamWorkshopRoot="$workshopRoot" `
           /p:VFFolder="$workshopVfFolder" `
           /p:TestVFFolder="$vfFolder"
-        if ($LASTEXITCODE -ne 0) { throw 'ReleaseTesting build failed' }
+        if ($LASTEXITCODE -ne 0) { throw 'Dev build failed' }
+
+        dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj `
+          --configuration Dev --no-restore `
+          /p:CIBuild=true `
+          /p:SteamWorkshopRoot="$workshopRoot" `
+          /p:VFFolder="$workshopVfFolder" `
+          /p:TestVFFolder="$vfFolder"
+        if ($LASTEXITCODE -ne 0) { throw 'DevTools test assembly build failed' }
 
         if (-not (Test-Path ../VehicleMapFrameworkDev/Test/Assemblies/Test_VehicleMapFramework.dll)) {
-          throw 'ReleaseTesting did not build the DevTools test assembly'
+          throw 'Dev build did not produce the DevTools test assembly'
         }
     
     - name: Move dev folder
