@@ -50,7 +50,7 @@ jobs:
         if-no-files-found: error
 
   build:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     needs: build_vehicle_framework
     env:
       RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
@@ -78,102 +78,84 @@ jobs:
         name: ReleaseVehicleFrameworkAssemblies
         path: Vehicle-Framework/1.7/Assemblies
 
+    - name: Restore Workshop cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/Steam
+        key: steamcmd-initial
+        restore-keys: |
+          steamcmd-
+
+    - name: Install SteamCMD
+      run: |
+        mkdir -p ~/Steam
+        if [[ ! -x ~/Steam/steamcmd.sh ]]; then
+          curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" |
+            tar -xz -C ~/Steam
+        fi
+
+    - name: Download build dependencies
+      run: |
+        mapfile -t mod_ids < <(yq eval -r '.[] | select(to_string | test("^[0-9]+$"))' "$Workshop_IDs_File")
+        if ((${#mod_ids[@]} == 0)); then
+          echo "::error::No numeric Workshop IDs found in $Workshop_IDs_File"
+          exit 1
+        fi
+        mod_ids+=("$VEHICLE_FRAMEWORK_WORKSHOP_ID")
+        workshop_root="$HOME/Steam/steamapps/workshop/content/294100"
+        bash "$GITHUB_WORKSPACE/.github/scripts/download-workshop-mods.sh" \
+          "$HOME/Steam/steamcmd.sh" "$workshop_root" 294100 "${mod_ids[@]}"
+        echo "STEAM_WORKSHOP_ROOT=$workshop_root" >> "$GITHUB_ENV"
+        file_hashes=$(find "$workshop_root" -type f -printf '%P\n' |
+          LC_ALL=C sort |
+          while IFS= read -r relative_path; do
+            printf '%s %s\n' "$relative_path" "$(sha256sum "$workshop_root/$relative_path" | cut -d' ' -f1)"
+          done)
+        mods_hash=$(printf '%s' "$file_hashes" | sha256sum | awk '{print $1}')
+        echo "MODS_HASH=$mods_hash" >> "$GITHUB_ENV"
+
+    - name: Save Workshop cache
+      uses: actions/cache/save@v6
+      with:
+        path: ~/Steam
+        key: steamcmd-${{ env.MODS_HASH }}
+
     - name: Install .NET
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 10.0.x
 
-    - name: Restore Workshop cache
-      id: cache-steam
-      uses: actions/cache/restore@v6
-      with:
-        path: ./Steam
-        key: steamcmd-initial
-        restore-keys: |
-          steamcmd-
-        enableCrossOsArchive: true
-
-    - name: Install SteamCMD
-      shell: pwsh
-      run: |
-        $steamRoot = Join-Path $env:GITHUB_WORKSPACE 'Steam'
-        $steamCmdPath = Join-Path $steamRoot 'steamcmd.exe'
-        if (-not (Test-Path -LiteralPath $steamCmdPath -PathType Leaf)) {
-          New-Item -ItemType Directory -Force -Path $steamRoot | Out-Null
-          Invoke-WebRequest -Uri 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile (Join-Path $steamRoot 'steamcmd.zip')
-          Expand-Archive -Path (Join-Path $steamRoot 'steamcmd.zip') -DestinationPath $steamRoot -Force
-          Remove-Item (Join-Path $steamRoot 'steamcmd.zip')
-        }
-
-    - name: Download build dependencies
-      shell: pwsh
-      run: |
-        $steamRoot = Join-Path $env:GITHUB_WORKSPACE 'Steam'
-        $modIds = Get-Content $env:Workshop_IDs_File | ForEach-Object {
-          if ($_ -match '^\s*[^:#]+:\s*(\d+)\s*(?:#.*)?$') { $Matches[1] }
-        }
-        if (-not $modIds) { throw "No numeric Workshop IDs found in $env:Workshop_IDs_File" }
-        $modIds += $env:VEHICLE_FRAMEWORK_WORKSHOP_ID
-        $workshopRoot = Join-Path $steamRoot 'steamapps/workshop/content/294100'
-        $downloadScript = Join-Path $env:GITHUB_WORKSPACE '.github/scripts/download-workshop-mods.ps1'
-        & $downloadScript `
-          -SteamCmdPath (Join-Path $steamRoot 'steamcmd.exe') `
-          -WorkshopRoot $workshopRoot `
-          -AppId 294100 `
-          -ModIds $modIds
-        $relativePaths = @(Get-ChildItem -LiteralPath $workshopRoot -File -Recurse |
-          ForEach-Object { [IO.Path]::GetRelativePath($workshopRoot, $_.FullName).Replace('\', '/') })
-        [Array]::Sort($relativePaths, [StringComparer]::Ordinal)
-        $fileHashes = foreach ($relativePath in $relativePaths) {
-          $filePath = Join-Path $workshopRoot $relativePath
-          "$relativePath $((Get-FileHash -LiteralPath $filePath -Algorithm SHA256).Hash.ToLowerInvariant())"
-        }
-        $modsHash = [Convert]::ToHexString(
-          [Security.Cryptography.SHA256]::HashData(
-            [Text.Encoding]::UTF8.GetBytes(($fileHashes -join "`n")))).ToLowerInvariant()
-        "MODS_HASH=$modsHash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-        $vfAssemblies = Join-Path $workshopRoot (Join-Path $env:VEHICLE_FRAMEWORK_WORKSHOP_ID '1.7/Assemblies')
-        if (-not (Test-Path (Join-Path $vfAssemblies 'Vehicles.dll'))) {
-          throw 'Vehicle Framework 1.7 assemblies were not downloaded'
-        }
-        "STEAM_WORKSHOP_ROOT=$workshopRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-    - name: Save Workshop cache
-      uses: actions/cache/save@v6
-      with:
-        path: ./Steam
-        key: steamcmd-${{ env.MODS_HASH }}
-        enableCrossOsArchive: true
-
     - name: Build Release using Workshop Vehicle Framework
-      shell: pwsh
       run: |
-        dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx `
-          /p:Configuration=ReleaseTesting `
-          /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
-          /p:VFFolder="$env:STEAM_WORKSHOP_ROOT/$env:VEHICLE_FRAMEWORK_WORKSHOP_ID" `
-          /p:TestVFFolder="$env:GITHUB_WORKSPACE/Vehicle-Framework"
-        if ($LASTEXITCODE -ne 0) { throw 'ReleaseTesting restore failed' }
-        dotnet build Source/VehicleMapFramework/VehicleMapFramework.slnx `
-          --configuration ReleaseTesting --no-restore `
-          /p:CIBuild=true `
-          /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
-          /p:VFFolder="$env:STEAM_WORKSHOP_ROOT/$env:VEHICLE_FRAMEWORK_WORKSHOP_ID" `
-          /p:TestVFFolder="$env:GITHUB_WORKSPACE/Vehicle-Framework" `
+        workshop_vf_folder="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
+        for assembly in CoreLib.dll SmashTools.dll Vehicles.dll; do
+          test -f "$workshop_vf_folder/1.7/Assemblies/$assembly"
+        done
+        dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx \
+          /p:Configuration=ReleaseTesting \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
+          /p:VFFolder="$workshop_vf_folder" \
+          /p:TestVFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
+        dotnet build Source/VehicleMapFramework/VehicleMapFramework.slnx \
+          --configuration ReleaseTesting --no-restore \
+          /p:CIBuild=true \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
+          /p:VFFolder="$workshop_vf_folder" \
+          /p:TestVFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
           /p:SkipPostBuild=true
-        if ($LASTEXITCODE -ne 0) { throw 'ReleaseTesting build failed' }
 
-        if ($env:RELEASE_VERSION -notmatch '^[A-Za-z0-9._-]+$') {
-          throw "Invalid version label: $env:RELEASE_VERSION"
-        }
-        $package = Join-Path $env:GITHUB_WORKSPACE 'VehicleMapFramework'
-        New-Item -ItemType Directory -Force -Path $package | Out-Null
-        @('1.5', '1.6', '1.7', 'About', 'Common', 'LICENSE', 'LICENSE.VehicleFramework', 'LoadFolders.xml') | ForEach-Object {
-          Copy-Item -Path $_ -Destination $package -Recurse -Force
-        }
-        $zip = "VehicleMapFramework-$env:RELEASE_VERSION.zip"
-        Compress-Archive -Path (Join-Path $package '*') -DestinationPath $zip -Force
-        "RELEASE_ASSET=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        if [[ ! "$RELEASE_VERSION" =~ ^[A-Za-z0-9._-]+$ ]]; then
+          echo "::error::Invalid version label: $RELEASE_VERSION"
+          exit 1
+        fi
+        package="$GITHUB_WORKSPACE/VehicleMapFramework"
+        mkdir -p "$package"
+        for item in 1.5 1.6 1.7 About Common LICENSE LICENSE.VehicleFramework LoadFolders.xml; do
+          cp -a "$item" "$package/"
+        done
+        zip="VehicleMapFramework-$RELEASE_VERSION.zip"
+        (cd "$package" && zip -qr "$GITHUB_WORKSPACE/$zip" .)
+        echo "RELEASE_ASSET=$zip" >> "$GITHUB_ENV"
 
     - name: Upload inspection artifacts
       uses: actions/upload-artifact@v7
@@ -232,7 +214,6 @@ jobs:
         key: steamcmd-initial
         restore-keys: |
           steamcmd-
-        enableCrossOsArchive: true
 
     - name: Install SteamCMD
       run: |

@@ -55,14 +55,12 @@ jobs:
         echo "MOD_IDS=${mod_ids[*]}" >> "$GITHUB_ENV"
 
     - name: Restore Cache
-      id: cache-steam
       uses: actions/cache/restore@v6
       with:
         path: ~/Steam
         key: steamcmd-initial
         restore-keys: |
           steamcmd-
-        enableCrossOsArchive: true
 
     - name: Install SteamCMD
       run: |
@@ -97,7 +95,6 @@ jobs:
       with:
         path: ~/Steam
         key: steamcmd-${{ env.MODS_HASH }}
-        enableCrossOsArchive: true
 
     - name: Restore Release Dependencies
       run: |

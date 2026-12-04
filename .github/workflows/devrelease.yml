@@ -50,14 +50,14 @@ jobs:
         if-no-files-found: error
 
   build:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     needs: build_vehicle_framework
     env:
       Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
       VEHICLE_FRAMEWORK_WORKSHOP_ID: 3522907382
 
     steps:
-    - name: Checkout
+    - name: Checkout VehicleMapFramework
       uses: actions/checkout@v7
       with:
         submodules: true
@@ -78,62 +78,46 @@ jobs:
         path: Vehicle-Framework/1.7/Assemblies
         
     - name: Restore Workshop cache
-      id: cache-steam
       uses: actions/cache/restore@v6
       with:
-        path: ./Steam
+        path: ~/Steam
         key: steamcmd-initial
         restore-keys: |
           steamcmd-
-        enableCrossOsArchive: true
         
     - name: Install SteamCMD
-      shell: pwsh
       run: |
-        $steamRoot = Join-Path $env:GITHUB_WORKSPACE 'Steam'
-        $steamCmdPath = Join-Path $steamRoot 'steamcmd.exe'
-        if (-not (Test-Path -LiteralPath $steamCmdPath -PathType Leaf)) {
-          New-Item -ItemType Directory -Force -Path $steamRoot | Out-Null
-          Invoke-WebRequest -Uri 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip' -OutFile (Join-Path $steamRoot 'steamcmd.zip')
-          Expand-Archive -Path (Join-Path $steamRoot 'steamcmd.zip') -DestinationPath $steamRoot -Force
-          Remove-Item (Join-Path $steamRoot 'steamcmd.zip')
-        }
+        mkdir -p ~/Steam
+        if [[ ! -x ~/Steam/steamcmd.sh ]]; then
+          curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" |
+            tar -xz -C ~/Steam
+        fi
 
     - name: Download build dependencies
-      shell: pwsh
       run: |
-        $steamRoot = Join-Path $env:GITHUB_WORKSPACE 'Steam'
-        $modIds = Get-Content $env:Workshop_IDs_File | ForEach-Object {
-          if ($_ -match '^\s*[^:#]+:\s*(\d+)\s*(?:#.*)?$') { $Matches[1] }
-        }
-        if (-not $modIds) { throw "No numeric Workshop IDs found in $env:Workshop_IDs_File" }
-        $modIds += $env:VEHICLE_FRAMEWORK_WORKSHOP_ID
-        $workshopRoot = Join-Path $steamRoot 'steamapps/workshop/content/294100'
-        $downloadScript = Join-Path $env:GITHUB_WORKSPACE '.github/scripts/download-workshop-mods.ps1'
-        & $downloadScript `
-          -SteamCmdPath (Join-Path $steamRoot 'steamcmd.exe') `
-          -WorkshopRoot $workshopRoot `
-          -AppId 294100 `
-          -ModIds $modIds
-        $relativePaths = @(Get-ChildItem -LiteralPath $workshopRoot -File -Recurse |
-          ForEach-Object { [IO.Path]::GetRelativePath($workshopRoot, $_.FullName).Replace('\', '/') })
-        [Array]::Sort($relativePaths, [StringComparer]::Ordinal)
-        $fileHashes = foreach ($relativePath in $relativePaths) {
-          $filePath = Join-Path $workshopRoot $relativePath
-          "$relativePath $((Get-FileHash -LiteralPath $filePath -Algorithm SHA256).Hash.ToLowerInvariant())"
-        }
-        $modsHash = [Convert]::ToHexString(
-          [Security.Cryptography.SHA256]::HashData(
-            [Text.Encoding]::UTF8.GetBytes(($fileHashes -join "`n")))).ToLowerInvariant()
-        "MODS_HASH=$modsHash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-        "STEAM_WORKSHOP_ROOT=$workshopRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        mapfile -t mod_ids < <(yq eval -r '.[] | select(to_string | test("^[0-9]+$"))' "$Workshop_IDs_File")
+        if ((${#mod_ids[@]} == 0)); then
+          echo "::error::No numeric Workshop IDs found in $Workshop_IDs_File"
+          exit 1
+        fi
+        mod_ids+=("$VEHICLE_FRAMEWORK_WORKSHOP_ID")
+        workshop_root="$HOME/Steam/steamapps/workshop/content/294100"
+        bash "$GITHUB_WORKSPACE/.github/scripts/download-workshop-mods.sh" \
+          "$HOME/Steam/steamcmd.sh" "$workshop_root" 294100 "${mod_ids[@]}"
+        echo "STEAM_WORKSHOP_ROOT=$workshop_root" >> "$GITHUB_ENV"
+        file_hashes=$(find "$workshop_root" -type f -printf '%P\n' |
+          LC_ALL=C sort |
+          while IFS= read -r relative_path; do
+            printf '%s %s\n' "$relative_path" "$(sha256sum "$workshop_root/$relative_path" | cut -d' ' -f1)"
+          done)
+        mods_hash=$(printf '%s' "$file_hashes" | sha256sum | awk '{print $1}')
+        echo "MODS_HASH=$mods_hash" >> "$GITHUB_ENV"
 
     - name: Save Workshop cache
       uses: actions/cache/save@v6
       with:
-        path: ./Steam
+        path: ~/Steam
         key: steamcmd-${{ env.MODS_HASH }}
-        enableCrossOsArchive: true
 
     - name: Install .NET
       uses: actions/setup-dotnet@v6
@@ -142,54 +126,44 @@ jobs:
 
     - name: Restore Dependencies
       run: |
-        $vfFolder = Join-Path $env:GITHUB_WORKSPACE 'Vehicle-Framework'
-        $workshopVfFolder = Join-Path $env:STEAM_WORKSHOP_ROOT $env:VEHICLE_FRAMEWORK_WORKSHOP_ID
-        foreach ($assembly in @('CoreLib.dll', 'SmashTools.dll', 'Vehicles.dll')) {
-          if (-not (Test-Path (Join-Path $workshopVfFolder "1.7/Assemblies/$assembly"))) {
-            throw "Workshop Vehicle Framework is missing $assembly"
-          }
-        }
-        dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx `
-          /p:Configuration=Dev `
-          /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
-          /p:VFFolder="$workshopVfFolder" `
-          /p:TestVFFolder="$vfFolder"
-        if ($LASTEXITCODE -ne 0) { throw 'Dev restore failed' }
+        vf_folder="$GITHUB_WORKSPACE/Vehicle-Framework"
+        workshop_vf_folder="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
+        for assembly in CoreLib.dll SmashTools.dll Vehicles.dll; do
+          test -f "$workshop_vf_folder/1.7/Assemblies/$assembly"
+        done
+        dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx \
+          /p:Configuration=Dev \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
+          /p:VFFolder="$workshop_vf_folder" \
+          /p:TestVFFolder="$vf_folder"
     
     - name: Build DLL
       run: |
-        $workshopRoot = $env:STEAM_WORKSHOP_ROOT
-        $vfFolder = Join-Path $env:GITHUB_WORKSPACE 'Vehicle-Framework'
-        $workshopVfFolder = Join-Path $workshopRoot $env:VEHICLE_FRAMEWORK_WORKSHOP_ID
-        dotnet build Source/VehicleMapFramework/VehicleMapFramework.slnx `
-          --configuration Dev --no-restore `
-          /p:CIBuild=true `
-          /p:SteamWorkshopRoot="$workshopRoot" `
-          /p:VFFolder="$workshopVfFolder" `
-          /p:TestVFFolder="$vfFolder"
-        if ($LASTEXITCODE -ne 0) { throw 'Dev build failed' }
+        workshop_vf_folder="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
+        vf_folder="$GITHUB_WORKSPACE/Vehicle-Framework"
+        dotnet build Source/VehicleMapFramework/VehicleMapFramework.slnx \
+          --configuration Dev --no-restore \
+          /p:CIBuild=true \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
+          /p:VFFolder="$workshop_vf_folder" \
+          /p:TestVFFolder="$vf_folder"
 
-        dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj `
-          --configuration Dev --no-restore `
-          /p:CIBuild=true `
-          /p:SteamWorkshopRoot="$workshopRoot" `
-          /p:VFFolder="$workshopVfFolder" `
-          /p:TestVFFolder="$vfFolder"
-        if ($LASTEXITCODE -ne 0) { throw 'DevTools test assembly build failed' }
+        dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
+          --configuration Dev --no-restore \
+          /p:CIBuild=true \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
+          /p:VFFolder="$workshop_vf_folder" \
+          /p:TestVFFolder="$vf_folder"
 
-        if (-not (Test-Path ../VehicleMapFrameworkDev/Test/Assemblies/Test_VehicleMapFramework.dll)) {
-          throw 'Dev build did not produce the DevTools test assembly'
-        }
+        test -f ../VehicleMapFrameworkDev/Test/Assemblies/Test_VehicleMapFramework.dll
     
     - name: Move dev folder
-      run: Move-Item ../VehicleMapFrameworkDev VehicleMapFrameworkDev
+      run: mv ../VehicleMapFrameworkDev VehicleMapFrameworkDev
 
     - name: Stage Dev test configs
-      shell: pwsh
       run: |
-        $configDir = "VehicleMapFrameworkDev/Configs"
-        New-Item -ItemType Directory -Force -Path $configDir | Out-Null
-        Copy-Item -Path "Dev/Configs/*" -Destination $configDir -Recurse -Force
+        mkdir -p VehicleMapFrameworkDev/Configs
+        cp -a Dev/Configs/. VehicleMapFrameworkDev/Configs/
 
     - name: Upload build artifacts
       uses: actions/upload-artifact@v7
@@ -236,6 +210,12 @@ jobs:
           path: Vehicle-Framework
           submodules: true
 
+      - name: Download Vehicle Framework assemblies
+        uses: actions/download-artifact@v8
+        with:
+          name: DevReleaseVehicleFrameworkAssemblies
+          path: Vehicle-Framework/1.7/Assemblies
+
       - name: Install .NET
         uses: actions/setup-dotnet@v6
         with:
@@ -257,7 +237,6 @@ jobs:
           key: steamcmd-initial
           restore-keys: |
             steamcmd-
-          enableCrossOsArchive: true
 
       - name: Install SteamCMD
         run: |
@@ -305,10 +284,6 @@ jobs:
           test -d "$mods_dir/2023507013"
           test -f "$mods_dir/VehicleMapFrameworkDev/About/About.xml"
           test -f "$mods_dir/Vehicle-Framework/About/About.xml"
-
-      - name: Build Vehicle Framework for tests
-        run: |
-          bash "$GITHUB_WORKSPACE/.github/scripts/build-vf-test-assemblies.sh"
 
       - name: Build DevTools Test Adapter
         run: |
