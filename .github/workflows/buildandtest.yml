@@ -142,12 +142,14 @@ jobs:
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
-          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
+          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
+          /p:TestVFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
         dotnet build ${{ env.Solution_Path }} --configuration Dev --no-restore \
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
           /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
+          /p:TestVFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
           /p:SkipCopyToDev=true \
           /p:SkipPostBuild=true
 
