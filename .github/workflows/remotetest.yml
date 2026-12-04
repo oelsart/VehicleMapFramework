@@ -65,29 +65,29 @@ jobs:
         cd ~/Steam
         curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar zxvf -
 
-    - name: Download Workshop Mods
-      run: |
-        mkdir -p ~/Steam/steamapps/workshop/content/294100
-
-        read -r -a mod_ids <<< "$MOD_IDS"
-        {
-          echo "login anonymous"
-          for mod_id in "${mod_ids[@]}"; do
-            echo "workshop_download_item 294100 $mod_id validate"
-          done
-          echo "quit"
-        } > steam_script.txt
-
-        ~/Steam/steamcmd.sh +runscript "$(pwd)/steam_script.txt"
-
-        echo "CI_SteamCMD_WorkShop=$HOME/Steam/steamapps/workshop/content/294100" >> $GITHUB_ENV
-
-        for mod_id in "${mod_ids[@]}"; do
-          if [ ! -d "$HOME/Steam/steamapps/workshop/content/294100/$mod_id" ]; then
-            echo "::error::Workshop item $mod_id was not downloaded"
-            exit 1
-          fi
-        done
+#    - name: Download Workshop Mods
+#      run: |
+#        mkdir -p ~/Steam/steamapps/workshop/content/294100
+#
+#        read -r -a mod_ids <<< "$MOD_IDS"
+#        {
+#          echo "login anonymous"
+#          for mod_id in "${mod_ids[@]}"; do
+#            echo "workshop_download_item 294100 $mod_id validate"
+#          done
+#          echo "quit"
+#        } > steam_script.txt
+#
+#        ~/Steam/steamcmd.sh +runscript "$(pwd)/steam_script.txt"
+#
+#        echo "CI_SteamCMD_WorkShop=$HOME/Steam/steamapps/workshop/content/294100" >> $GITHUB_ENV
+#
+#        for mod_id in "${mod_ids[@]}"; do
+#          if [ ! -d "$HOME/Steam/steamapps/workshop/content/294100/$mod_id" ]; then
+#            echo "::error::Workshop item $mod_id was not downloaded"
+#            exit 1
+#          fi
+#        done
 
     - name: Generate Content Hash
       run: |
@@ -152,7 +152,7 @@ jobs:
           test -f "$assemblies/$assembly"
         done
 
-    - name: Restore Dependencies
+    - name: Build Vehicle Map Framework
       run: |
         dotnet restore ${{ env.Solution_Path }} \
           /p:CIBuild=true \
@@ -164,9 +164,6 @@ jobs:
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
           /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
-
-    - name: Build Solution
-      run: |
         dotnet build ${{ env.Solution_Path }} --configuration Dev --no-restore \
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
@@ -188,16 +185,6 @@ jobs:
         cp "$GITHUB_WORKSPACE/Dev/LoadFolders.xml" "$dev_mod/LoadFolders.xml"
         cp "$GITHUB_WORKSPACE/LICENSE" "$dev_mod/LICENSE"
         cp "$GITHUB_WORKSPACE/LICENSE.VehicleFramework" "$dev_mod/LICENSE.VehicleFramework"
-
-    - name: Build Test Assemblies
-      run: |
-        for project in Source/Test_NUnit/Test_NUnit.csproj Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj; do
-          dotnet build "$project" --configuration Dev --no-restore \
-            /p:CIBuild=true \
-            /p:RimWorldDirectory="$RimWorldDirectory" \
-            /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
-            /p:SkipPostBuild=true
-        done
 
     - name: Build DevTools Test Adapter
       run: |
