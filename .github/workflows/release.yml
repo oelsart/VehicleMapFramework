@@ -239,17 +239,27 @@ jobs:
     - name: Build Vehicle Map Framework Release test assemblies
       run: |
         test_assemblies="$RimWorldDirectory/Mods/VehicleMapFramework/Test/Assemblies"
+        workshop_vf_folder="$CI_SteamCMD_WorkShop/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
+        test_vf_folder="$GITHUB_WORKSPACE/Vehicle-Framework"
+        for assembly in CoreLib.dll SmashTools.dll Vehicles.dll; do
+          test -f "$workshop_vf_folder/1.7/Assemblies/$assembly"
+        done
+        for assembly in DevTools.dll Test_Vehicles.dll; do
+          test -f "$test_vf_folder/1.7/Assemblies/$assembly"
+        done
         dotnet restore Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
-          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
+          /p:VFFolder="$workshop_vf_folder" \
+          /p:TestVFFolder="$test_vf_folder"
         dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
           --configuration Release \
           --no-restore \
           /p:DefineConstants=UNITY_ASSERTIONS \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
-          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
+          /p:VFFolder="$workshop_vf_folder" \
+          /p:TestVFFolder="$test_vf_folder" \
           /p:SkipPostBuild=true
         cp -a "$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies/." "$test_assemblies/"
         test -f "$test_assemblies/Test_VehicleMapFramework.dll"

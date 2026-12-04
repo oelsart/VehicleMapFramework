@@ -5,6 +5,7 @@
     <GenerateDependencyFile>true</GenerateDependencyFile>
     <RunSettingsFilePath>..\..\.runsettings</RunSettingsFilePath>
     <Platforms>AnyCPU</Platforms>
+    <TestVFFolder Condition="'$(TestVFFolder)' == ''">$(VFFolder)</TestVFFolder>
   </PropertyGroup>
   
   <ItemGroup>
@@ -12,11 +13,11 @@
       <Private>False</Private>
     </ProjectReference>
     <Reference Include="DevTools">
-      <HintPath>$(VFFolder)\1.7\Assemblies\DevTools.dll</HintPath>
+      <HintPath>$(TestVFFolder)\1.7\Assemblies\DevTools.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Test_Vehicles">
-      <HintPath>$(VFFolder)\1.7\Assemblies\Test_Vehicles.dll</HintPath>
+      <HintPath>$(TestVFFolder)\1.7\Assemblies\Test_Vehicles.dll</HintPath>
       <Private>False</Private>
     </Reference>
   </ItemGroup>
