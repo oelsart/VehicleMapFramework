@@ -173,6 +173,25 @@ jobs:
           /p:CIBuild=true `
           /p:SteamWorkshopRoot="$workshopRoot" `
           /p:VFFolder="$vfFolder"
+
+    - name: Build DevTools test assembly
+      run: |
+        $workshopRoot = $env:STEAM_WORKSHOP_ROOT
+        $vfFolder = Join-Path $env:GITHUB_WORKSPACE 'Vehicle-Framework'
+        dotnet restore Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj `
+          /p:CIBuild=true `
+          /p:SteamWorkshopRoot="$workshopRoot" `
+          /p:VFFolder="$vfFolder"
+        dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj `
+          --configuration DevRelease --no-restore `
+          /p:CIBuild=true `
+          /p:SteamWorkshopRoot="$workshopRoot" `
+          /p:VFFolder="$vfFolder" `
+          /p:SkipCopyToDev=true `
+          /p:SkipPostBuild=true
+        if (-not (Test-Path ../VehicleMapFrameworkDev/Test/Assemblies/Test_VehicleMapFramework.dll)) {
+          throw 'DevTools test assembly was not built'
+        }
     
     - name: Move dev folder
       run: Move-Item ../VehicleMapFrameworkDev VehicleMapFrameworkDev
@@ -205,6 +224,7 @@ jobs:
       with:
         name: DevReleaseTestAssemblies
         path: VehicleMapFrameworkDev/Test/Assemblies
+        if-no-files-found: error
 
 
   test:
