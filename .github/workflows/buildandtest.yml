@@ -138,6 +138,7 @@ jobs:
     - name: Build Vehicle Map Framework for tests
       run: |
         dotnet restore ${{ env.Solution_Path }} \
+          /p:Configuration=Dev \
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
@@ -220,6 +221,7 @@ jobs:
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
 
     - name: Run Remote Tests
+      id: run_remote_tests
       run: |
         NUNITTEST="$GITHUB_WORKSPACE/Source/Test_NUnit/bin/Dev/net10.0/Test_NUnit.dll"
         TEST_ASSEMBLIES="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies"
@@ -237,7 +239,7 @@ jobs:
 
     - name: Upload Test Results
       uses: actions/upload-artifact@v7
-      if: always()
+      if: always() && steps.run_remote_tests.outcome != 'skipped'
       with:
         name: BuildTestResults
         path: |
@@ -246,7 +248,7 @@ jobs:
 
     - name: Test Report
       uses: dorny/test-reporter@v3
-      if: always()
+      if: always() && steps.run_remote_tests.outcome != 'skipped'
       with:
         name: Build Tests
         path: "**/build_results.trx"
