@@ -6,6 +6,7 @@
     <RunSettingsFilePath>$(ModDir).runsettings</RunSettingsFilePath>
     <Platforms>AnyCPU</Platforms>
     <TestVFFolder Condition="'$(TestVFFolder)' == ''">$(ModDir)\..\Vehicle-Framework</TestVFFolder>
+    <DefineConstants>UNITY_ASSERTIONS</DefineConstants>
   </PropertyGroup>
   
   <ItemGroup>
