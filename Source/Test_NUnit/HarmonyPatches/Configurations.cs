@@ -17,8 +17,6 @@ public static class Configurations
   
   public static readonly bool IsRemote = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
 
-  public static readonly bool UseWorkshopVersion = Environment.GetEnvironmentVariable("UseWorkshopVersion") == "true";
-
   public static readonly string RimWorldAssemblyFolder =
     Environment.GetEnvironmentVariable("RimWorldDirectory") ?? LocalModsRoot + "/../";
 }

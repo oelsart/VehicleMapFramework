@@ -69,9 +69,7 @@ public static class TestPlanLoader
     }
 
     // VMFロードと型キャッシュ
-    var assemblies = Configurations.UseWorkshopVersion
-      ? Loader.LoadModFolder(WorkshopIds["VehicleMapFramework"])
-      : Loader.LoadModFolder("VehicleMapFrameworkDev");
+    var assemblies = Loader.LoadModFolder(WorkshopIds["VehicleMapFramework"]);
     Types =
     [
       .. assemblies

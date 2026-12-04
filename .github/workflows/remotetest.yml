@@ -192,13 +192,18 @@ jobs:
         mods_dir="$RimWorldDirectory/Mods"
         mkdir -p "$mods_dir"
         echo "LocalModsRoot=$mods_dir" >> "$GITHUB_ENV"
+        workshop_dir="$HOME/.steam/steam/steamapps/workshop/content/294100"
+        mkdir -p "$workshop_dir"
         for mod_path in "$CI_SteamCMD_WorkShop"/*; do
           [ -d "$mod_path" ] || continue
           mod_id="${mod_path##*/}"
-          ln -s "$mod_path" "$mods_dir/$mod_id"
+          [ "$mod_id" = "3014915404" ] && continue
+          ln -s "$mod_path" "$workshop_dir/$mod_id"
         done
         ln -s "$GITHUB_WORKSPACE/Vehicle-Framework" "$mods_dir/Vehicle-Framework"
         ln -s "$GITHUB_WORKSPACE/../VehicleMapFrameworkDev" "$mods_dir/VehicleMapFrameworkDev"
+        test -d "$workshop_dir/2023507013"
+        test ! -e "$workshop_dir/3014915404"
         test -f "$mods_dir/Vehicle-Framework/About/About.xml"
         test -f "$mods_dir/VehicleMapFrameworkDev/About/About.xml"
 
@@ -216,32 +221,7 @@ jobs:
         config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
         config_dir="$config_home/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Config"
         mkdir -p "$config_dir"
-        cat > "$config_dir/ModsConfig.xml" <<'EOF'
-        <?xml version="1.0" encoding="utf-8"?>
-        <ModsConfigData>
-          <version>1.7.5028 rev893</version>
-          <activeMods>
-            <li>brrainz.harmony</li>
-            <li>ludeon.rimworld</li>
-            <li>ludeon.rimworld.royalty</li>
-            <li>ludeon.rimworld.ideology</li>
-            <li>ludeon.rimworld.biotech</li>
-            <li>ludeon.rimworld.anomaly</li>
-            <li>ludeon.rimworld.odyssey</li>
-            <li>smashphil.vehicleframework</li>
-            <li>oels.vehiclemapframework.dev</li>
-            <li>oels.mapvehicles</li>
-            <li>mehni.pickupandhaul</li>
-          </activeMods>
-          <knownExpansions>
-            <li>ludeon.rimworld.royalty</li>
-            <li>ludeon.rimworld.ideology</li>
-            <li>ludeon.rimworld.biotech</li>
-            <li>ludeon.rimworld.anomaly</li>
-            <li>ludeon.rimworld.odyssey</li>
-          </knownExpansions>
-        </ModsConfigData>
-        EOF
+        cp "$GITHUB_WORKSPACE/Dev/ModsConfig.xml" "$config_dir/ModsConfig.xml"
 
     - name: Configure Linux test runsettings
       run: |
