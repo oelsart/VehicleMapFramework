@@ -4,6 +4,11 @@
   <log>
     <verboseLogging>true</verboseLogging>
   </log>
+  
+  <warningsAllowed>
+    <!-- Waylith reports an expected TempJob allocation warning during headless test startup. -->
+    <li>^TempJob allocation 0x[0-9A-Fa-f]+ \(\d+ bytes, align \d+\) has not been disposed after \d+ frames\.$</li>
+  </warningsAllowed>
 
   <preTestActions>
     <li>Vehicles.TestActions.RefocusMap</li>
