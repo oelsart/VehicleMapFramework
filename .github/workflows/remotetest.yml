@@ -190,6 +190,7 @@ jobs:
       run: |
         mods_dir="$RimWorldDirectory/Mods"
         mkdir -p "$mods_dir"
+        echo "LocalModsRoot=$mods_dir" >> "$GITHUB_ENV"
         for mod_path in "$CI_SteamCMD_WorkShop"/*; do
           [ -d "$mod_path" ] || continue
           mod_id="${mod_path##*/}"

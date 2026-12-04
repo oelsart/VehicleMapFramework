@@ -8,7 +8,8 @@ public static class Configurations
 
   public const string TestProjectRoot = "../../..";
 
-  public const string LocalModsRoot = TestProjectRoot + "/../../..";
+  public static readonly string LocalModsRoot =
+    Environment.GetEnvironmentVariable("LocalModsRoot") ?? TestProjectRoot + "/../../..";
 
   public const string WorkshopIdsFileName = "WorkshopIds.yml";
 
