@@ -31,7 +31,7 @@ jobs:
       with:
         repository: SmashPhil/Vehicle-Framework
         ref: develop
-        path: Vehicle-Framework
+        path: ../Vehicle-Framework
         submodules: true
 
     - name: Install .NET
@@ -126,19 +126,6 @@ jobs:
         done
         test -x "$game_root/RimWorld"
         echo "RimWorldDirectory=$game_root" >> "$GITHUB_ENV"
-
-    - name: Build Vehicle Framework for testing
-      run: |
-          dotnet restore Vehicle-Framework/Source/Vehicles/Vehicles.sln \
-            /p:RefDir="$RimWorldDirectory/"
-          dotnet build Vehicle-Framework/Source/Vehicles/Vehicles.sln \
-            --configuration ReleaseTesting \
-            --no-restore \
-            /p:RefDir="$RimWorldDirectory/"
-          assemblies="Vehicle-Framework/1.7/Assemblies"
-          for assembly in CoreLib.dll DevTools.dll SmashTools.dll Test_Vehicles.dll Vehicles.dll; do
-            test -f "$assemblies/$assembly"
-          done
     
     - name: Generate Content Hash
       run: |
@@ -151,6 +138,19 @@ jobs:
         path: ~/Steam
         key: steamcmd-${{ env.MODS_HASH }}
         enableCrossOsArchive: true
+
+    - name: Build Vehicle Framework for testing
+      run: |
+        dotnet restore ../Vehicle-Framework/Source/Vehicles/Vehicles.sln \
+          /p:RefDir="$RimWorldDirectory/"
+        dotnet build ../Vehicle-Framework/Source/Vehicles/Vehicles.sln \
+          --configuration ReleaseTesting \
+          --no-restore \
+          /p:RefDir="$RimWorldDirectory/"
+        assemblies="../Vehicle-Framework/1.7/Assemblies"
+        for assembly in CoreLib.dll DevTools.dll SmashTools.dll Test_Vehicles.dll Vehicles.dll; do
+          test -f "$assemblies/$assembly"
+        done
 
     - name: Restore Dependencies
       run: |
@@ -200,7 +200,7 @@ jobs:
       run: |
         test_assemblies="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies"
         mkdir -p "$test_assemblies"
-        dotnet build Vehicle-Framework/DevTools/DevTools.TestAdapter/DevTools.TestAdapter.csproj \
+        dotnet build ../Vehicle-Framework/DevTools/DevTools.TestAdapter/DevTools.TestAdapter.csproj \
           --configuration Release \
           /p:OutDir="$test_assemblies/"
         test -f "$test_assemblies/DevTools.TestAdapter.dll"
