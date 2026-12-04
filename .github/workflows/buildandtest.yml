@@ -43,18 +43,7 @@ jobs:
       with:
         dotnet-version: 10.0.x
 
-    - name: Load Workshop IDs from YAML
-      id: load_ids
-      run: |
-        mapfile -t mod_ids < <(yq eval -r '.[] | select(to_string | test("^[0-9]+$"))' "$Workshop_IDs_File")
-        if [ "${#mod_ids[@]}" -eq 0 ]; then
-          echo "::error::No numeric Workshop IDs found in $Workshop_IDs_File"
-          exit 1
-        fi
-        mod_ids+=($VEHICLE_FRAMEWORK_WORKSHOP_ID)
-        echo "MOD_IDS=${mod_ids[*]}" >> "$GITHUB_ENV"
-
-    - name: Restore Cache
+    - name: Restore Workshop cache
       uses: actions/cache/restore@v6
       with:
         path: ~/Steam
@@ -62,33 +51,9 @@ jobs:
         restore-keys: |
           steamcmd-
 
-    - name: Install SteamCMD
+    - name: Download Workshop dependencies
       run: |
-        mkdir -p ~/Steam
-        if [[ ! -x ~/Steam/steamcmd.sh ]]; then
-          cd ~/Steam
-          curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar zxvf -
-        fi
-
-    - name: Download Workshop Mods
-      run: |
-        read -r -a mod_ids <<< "$MOD_IDS"
-        workshop_root="$HOME/Steam/steamapps/workshop/content/294100"
-        bash "$GITHUB_WORKSPACE/.github/scripts/download-workshop-mods.sh" \
-          "$HOME/Steam/steamcmd.sh" "$workshop_root" 294100 "${mod_ids[@]}"
-
-        echo "CI_SteamCMD_WorkShop=$workshop_root" >> "$GITHUB_ENV"
-
-    - name: Generate Content Hash
-      run: |
-        workshop_root="$HOME/Steam/steamapps/workshop/content/294100"
-        file_hashes=$(find "$workshop_root" -type f -printf '%P\n' |
-          LC_ALL=C sort |
-          while IFS= read -r relative_path; do
-            printf '%s %s\n' "$relative_path" "$(sha256sum "$workshop_root/$relative_path" | cut -d' ' -f1)"
-          done)
-        MODS_HASH=$(printf '%s' "$file_hashes" | sha256sum | awk '{print $1}')
-        echo "MODS_HASH=$MODS_HASH" >> "$GITHUB_ENV"
+        bash "$GITHUB_WORKSPACE/.github/scripts/download-build-dependencies.sh"
 
     - name: Save Cache
       uses: actions/cache/save@v6
@@ -98,17 +63,18 @@ jobs:
 
     - name: Restore Release Dependencies
       run: |
-        workshop_vf="$CI_SteamCMD_WorkShop/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
+        workshop_vf="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
         test -f "$workshop_vf/1.7/Assemblies/Vehicles.dll"
         dotnet restore ${{ env.Solution_Path }} \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
           /p:VFFolder="$workshop_vf"
 
     - name: Build Release
       run: |
         dotnet build ${{ env.Solution_Path }} --configuration Release --no-restore \
           /p:CIBuild=true \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
-          /p:VFFolder="$CI_SteamCMD_WorkShop/$VEHICLE_FRAMEWORK_WORKSHOP_ID" \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
+          /p:VFFolder="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID" \
           /p:SkipPostBuild=true
 
     - name: Upload build artifacts
@@ -141,13 +107,13 @@ jobs:
           /p:Configuration=Dev \
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
           /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
           /p:TestVFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
         dotnet build ${{ env.Solution_Path }} --configuration Dev --no-restore \
           /p:CIBuild=true \
           /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
           /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
           /p:TestVFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
           /p:SkipCopyToDev=true \
@@ -177,7 +143,7 @@ jobs:
         ln -s "$GITHUB_WORKSPACE/Vehicle-Framework" "$mods_dir/Vehicle-Framework"
         ln -s "$GITHUB_WORKSPACE/../VehicleMapFrameworkDev" "$mods_dir/VehicleMapFrameworkDev"
         bash "$GITHUB_WORKSPACE/.github/scripts/stage-workshop-mods.sh" \
-          "$CI_SteamCMD_WorkShop" "$mods_dir"
+          "$STEAM_WORKSHOP_ROOT" "$mods_dir"
         test ! -e "$mods_dir/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
         test -f "$mods_dir/Vehicle-Framework/About/About.xml"
         test -f "$mods_dir/VehicleMapFrameworkDev/About/About.xml"
@@ -215,12 +181,12 @@ jobs:
       run: |
         dotnet restore Source/Test_NUnit/Test_NUnit.csproj \
           /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT"
         dotnet build Source/Test_NUnit/Test_NUnit.csproj \
           --configuration Dev \
           --no-restore \
           /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT"
 
     - name: Run Remote Tests
       id: run_remote_tests

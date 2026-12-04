@@ -56,33 +56,9 @@ jobs:
         restore-keys: |
           steamcmd-
         
-    - name: Install SteamCMD
+    - name: Download Workshop dependencies
       run: |
-        mkdir -p ~/Steam
-        if [[ ! -x ~/Steam/steamcmd.sh ]]; then
-          curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" |
-            tar -xz -C ~/Steam
-        fi
-
-    - name: Download build dependencies
-      run: |
-        mapfile -t mod_ids < <(yq eval -r '.[] | select(to_string | test("^[0-9]+$"))' "$Workshop_IDs_File")
-        if ((${#mod_ids[@]} == 0)); then
-          echo "::error::No numeric Workshop IDs found in $Workshop_IDs_File"
-          exit 1
-        fi
-        mod_ids+=("$VEHICLE_FRAMEWORK_WORKSHOP_ID")
-        workshop_root="$HOME/Steam/steamapps/workshop/content/294100"
-        bash "$GITHUB_WORKSPACE/.github/scripts/download-workshop-mods.sh" \
-          "$HOME/Steam/steamcmd.sh" "$workshop_root" 294100 "${mod_ids[@]}"
-        echo "STEAM_WORKSHOP_ROOT=$workshop_root" >> "$GITHUB_ENV"
-        file_hashes=$(find "$workshop_root" -type f -printf '%P\n' |
-          LC_ALL=C sort |
-          while IFS= read -r relative_path; do
-            printf '%s %s\n' "$relative_path" "$(sha256sum "$workshop_root/$relative_path" | cut -d' ' -f1)"
-          done)
-        mods_hash=$(printf '%s' "$file_hashes" | sha256sum | awk '{print $1}')
-        echo "MODS_HASH=$mods_hash" >> "$GITHUB_ENV"
+        bash "$GITHUB_WORKSPACE/.github/scripts/download-build-dependencies.sh"
 
     - name: Save Workshop cache
       uses: actions/cache/save@v6
@@ -192,6 +168,7 @@ jobs:
           /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
 
     - name: Run DevRelease Tests
+      id: run_devrelease_tests
       run: |
         NUNITTEST="$GITHUB_WORKSPACE/Source/Test_NUnit/bin/Dev/net10.0/Test_NUnit.dll"
         TEST_ASSEMBLIES="$RimWorldDirectory/Mods/VehicleMapFrameworkDev/Test/Assemblies"
@@ -209,7 +186,7 @@ jobs:
 
     - name: Upload DevRelease Test Results
       uses: actions/upload-artifact@v7
-      if: always()
+      if: always() && steps.run_devrelease_tests.outcome != 'skipped'
       with:
         name: DevReleaseTestResults
         path: |
@@ -218,7 +195,7 @@ jobs:
 
     - name: DevRelease Test Report
       uses: dorny/test-reporter@v3
-      if: always()
+      if: always() && steps.run_devrelease_tests.outcome != 'skipped'
       with:
         name: DevRelease Tests
         path: "**/devrelease_results.trx"
