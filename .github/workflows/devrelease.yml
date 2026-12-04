@@ -12,12 +12,18 @@ permissions:
   packages: read
 
 jobs:
-  build_vehicle_framework:
+  build:
     runs-on: ubuntu-latest
+    env:
+      Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
+      VEHICLE_FRAMEWORK_WORKSHOP_ID: 3522907382
 
     steps:
     - name: Checkout VehicleMapFramework
       uses: actions/checkout@v7
+      with:
+        submodules: true
+        fetch-depth: 0
 
     - name: Checkout Vehicle Framework
       uses: actions/checkout@v7
@@ -38,45 +44,10 @@ jobs:
       run: |
         bash "$GITHUB_WORKSPACE/.github/scripts/stage-rimworld-image.sh"
 
-    - name: Build Vehicle Framework for DevRelease
+    - name: Build Vehicle Framework test assemblies
       run: |
         bash "$GITHUB_WORKSPACE/.github/scripts/build-vf-test-assemblies.sh"
 
-    - name: Upload Vehicle Framework assemblies
-      uses: actions/upload-artifact@v7
-      with:
-        name: DevReleaseVehicleFrameworkAssemblies
-        path: Vehicle-Framework/1.7/Assemblies
-        if-no-files-found: error
-
-  build:
-    runs-on: ubuntu-latest
-    needs: build_vehicle_framework
-    env:
-      Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
-      VEHICLE_FRAMEWORK_WORKSHOP_ID: 3522907382
-
-    steps:
-    - name: Checkout VehicleMapFramework
-      uses: actions/checkout@v7
-      with:
-        submodules: true
-        fetch-depth: 0
-
-    - name: Checkout Vehicle Framework
-      uses: actions/checkout@v7
-      with:
-        repository: SmashPhil/Vehicle-Framework
-        ref: develop
-        path: Vehicle-Framework
-        submodules: true
-
-    - name: Download Vehicle Framework assemblies
-      uses: actions/download-artifact@v8
-      with:
-        name: DevReleaseVehicleFrameworkAssemblies
-        path: Vehicle-Framework/1.7/Assemblies
-        
     - name: Restore Workshop cache
       uses: actions/cache/restore@v6
       with:
@@ -118,11 +89,6 @@ jobs:
       with:
         path: ~/Steam
         key: steamcmd-${{ env.MODS_HASH }}
-
-    - name: Install .NET
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: 10.0.x
 
     - name: Restore Dependencies
       run: |
@@ -181,189 +147,102 @@ jobs:
           VehicleMapFrameworkDev/LICENSE.VehicleFramework
           VehicleMapFrameworkDev/LoadFolders.xml
 
-    - name: Upload test assemblies
+    - name: Install packaged mod for testing
+      run: |
+        mods_dir="$RimWorldDirectory/Mods"
+        mkdir -p "$mods_dir"
+        echo "LocalModsRoot=$mods_dir" >> "$GITHUB_ENV"
+        cp -a "$GITHUB_WORKSPACE/VehicleMapFrameworkDev" "$mods_dir/VehicleMapFrameworkDev"
+
+    - name: Stage mods in RimWorld installation
+      run: |
+        mods_dir="$RimWorldDirectory/Mods"
+        ln -s "$GITHUB_WORKSPACE/Vehicle-Framework" "$mods_dir/Vehicle-Framework"
+        bash "$GITHUB_WORKSPACE/.github/scripts/stage-workshop-mods.sh" \
+          "$STEAM_WORKSHOP_ROOT" "$mods_dir"
+        test -d "$mods_dir/2023507013"
+        test -f "$mods_dir/VehicleMapFrameworkDev/About/About.xml"
+        test -f "$mods_dir/Vehicle-Framework/About/About.xml"
+
+    - name: Build DevTools Test Adapter
+      run: |
+        test_assemblies="$RimWorldDirectory/Mods/VehicleMapFrameworkDev/Test/Assemblies"
+        dotnet build Vehicle-Framework/DevTools/DevTools.TestAdapter/DevTools.TestAdapter.csproj \
+          --configuration Release \
+          /p:OutDir="$test_assemblies/"
+        test -f "$test_assemblies/DevTools.TestAdapter.dll"
+
+    - name: Configure RimWorld mods
+      run: |
+        config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+        config_dir="$config_home/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Config"
+        mkdir -p "$config_dir"
+        cp "$GITHUB_WORKSPACE/Dev/ModsConfig.xml" "$config_dir/ModsConfig.xml"
+
+    - name: Configure Linux test runsettings
+      run: |
+        cat > "$RUNNER_TEMP/devrelease.runsettings" <<EOF
+        <?xml version="1.0" encoding="utf-8"?>
+        <RunSettings>
+          <TestRunParameters>
+            <Parameter name="DevTools.PackageId" value="OELS.VehicleMapFramework.Dev" />
+            <Parameter name="DevTools.RimWorldExePath" value="$RimWorldDirectory/RimWorld" />
+            <Parameter name="DevTools.WindowMode" value="Headless" />
+          </TestRunParameters>
+        </RunSettings>
+        EOF
+
+    - name: Build NUnit test runner
+      run: |
+        dotnet restore Source/Test_NUnit/Test_NUnit.csproj \
+          /p:Configuration=ReleaseTesting \
+          /p:RimWorldDirectory="$RimWorldDirectory" \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
+          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
+        dotnet build Source/Test_NUnit/Test_NUnit.csproj \
+          --configuration ReleaseTesting \
+          --no-restore \
+          /p:RimWorldDirectory="$RimWorldDirectory" \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
+          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
+
+    - name: Run DevRelease Tests
+      run: |
+        NUNITTEST="$GITHUB_WORKSPACE/Source/Test_NUnit/bin/ReleaseTesting/net10.0/Test_NUnit.dll"
+        TEST_ASSEMBLIES="$RimWorldDirectory/Mods/VehicleMapFrameworkDev/Test/Assemblies"
+        DEVTOOLSTEST="$TEST_ASSEMBLIES/Test_VehicleMapFramework.dll"
+        test -f "$NUNITTEST"
+        test -f "$DEVTOOLSTEST"
+        test -f "$TEST_ASSEMBLIES/DevTools.TestAdapter.dll"
+        dotnet test "$NUNITTEST" "$DEVTOOLSTEST" \
+          --TestAdapterPath:"$TEST_ASSEMBLIES" \
+          --logger:"trx;LogFileName=devrelease_results.trx" \
+          --logger:"console;verbosity=normal" \
+          --Settings:"$RUNNER_TEMP/devrelease.runsettings" \
+          --Diag:"$RUNNER_TEMP/vstest-diag.log"
+      working-directory: Source/Test_NUnit/bin/ReleaseTesting/net10.0
+
+    - name: Upload DevRelease Test Results
       uses: actions/upload-artifact@v7
+      if: always()
       with:
-        name: DevReleaseTestAssemblies
-        path: VehicleMapFrameworkDev/Test/Assemblies
-        if-no-files-found: error
+        name: DevReleaseTestResults
+        path: |
+          **/devrelease_results.trx
+          ${{ runner.temp }}/vstest-diag.log
 
-
-  test:
-    runs-on: ubuntu-latest
-    needs: build
-
-    env:
-      Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          submodules: true
-
-      - name: Checkout Vehicle Framework
-        uses: actions/checkout@v7
-        with:
-          repository: SmashPhil/Vehicle-Framework
-          ref: develop
-          path: Vehicle-Framework
-          submodules: true
-
-      - name: Download Vehicle Framework assemblies
-        uses: actions/download-artifact@v8
-        with:
-          name: DevReleaseVehicleFrameworkAssemblies
-          path: Vehicle-Framework/1.7/Assemblies
-
-      - name: Install .NET
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Load Workshop IDs from YAML
-        run: |
-          mapfile -t mod_ids < <(yq eval -r '.[] | select(to_string | test("^[0-9]+$"))' "$Workshop_IDs_File")
-          if [ "${#mod_ids[@]}" -eq 0 ]; then
-            echo "::error::No numeric Workshop IDs found in $Workshop_IDs_File"
-            exit 1
-          fi
-          echo "MOD_IDS=${mod_ids[*]}" >> "$GITHUB_ENV"
-
-      - name: Restore Workshop cache
-        uses: actions/cache/restore@v6
-        with:
-          path: ~/Steam
-          key: steamcmd-initial
-          restore-keys: |
-            steamcmd-
-
-      - name: Install SteamCMD
-        run: |
-          mkdir -p ~/Steam
-          if [[ ! -x ~/Steam/steamcmd.sh ]]; then
-            cd ~/Steam
-            curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar zxvf -
-          fi
-
-      - name: Download build dependencies
-        run: |
-          read -r -a mod_ids <<< "$MOD_IDS"
-          workshop_root="$HOME/Steam/steamapps/workshop/content/294100"
-          bash "$GITHUB_WORKSPACE/.github/scripts/download-workshop-mods.sh" \
-            "$HOME/Steam/steamcmd.sh" "$workshop_root" 294100 "${mod_ids[@]}"
-
-          echo "CI_SteamCMD_WorkShop=$workshop_root" >> "$GITHUB_ENV"
-
-      - name: Stage RimWorld assemblies from image
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          bash "$GITHUB_WORKSPACE/.github/scripts/stage-rimworld-image.sh"
-
-      - name: Download Packaged Mod Artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: VehicleMapFrameworkDev
-          path: ${{ runner.temp }}/rimworld/Mods/VehicleMapFrameworkDev
-
-      - name: Download Test Assemblies
-        uses: actions/download-artifact@v8
-        with:
-          name: DevReleaseTestAssemblies
-          path: ${{ runner.temp }}/rimworld/Mods/VehicleMapFrameworkDev/Test/Assemblies
-
-      - name: Stage mods in RimWorld installation
-        run: |
-          mods_dir="$RimWorldDirectory/Mods"
-          mkdir -p "$mods_dir"
-          echo "LocalModsRoot=$mods_dir" >> "$GITHUB_ENV"
-          ln -s "$GITHUB_WORKSPACE/Vehicle-Framework" "$mods_dir/Vehicle-Framework"
-          bash "$GITHUB_WORKSPACE/.github/scripts/stage-workshop-mods.sh" \
-            "$CI_SteamCMD_WorkShop" "$mods_dir"
-          test -d "$mods_dir/2023507013"
-          test -f "$mods_dir/VehicleMapFrameworkDev/About/About.xml"
-          test -f "$mods_dir/Vehicle-Framework/About/About.xml"
-
-      - name: Build DevTools Test Adapter
-        run: |
-          test_assemblies="$RimWorldDirectory/Mods/VehicleMapFrameworkDev/Test/Assemblies"
-          dotnet build Vehicle-Framework/DevTools/DevTools.TestAdapter/DevTools.TestAdapter.csproj \
-            --configuration Release \
-            /p:OutDir="$test_assemblies/"
-          test -f "$test_assemblies/DevTools.TestAdapter.dll"
-
-      - name: Configure RimWorld mods
-        run: |
-          config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
-          config_dir="$config_home/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Config"
-          mkdir -p "$config_dir"
-          cp "$GITHUB_WORKSPACE/Dev/ModsConfig.xml" "$config_dir/ModsConfig.xml"
-
-      - name: Configure Linux test runsettings
-        run: |
-          cat > "$RUNNER_TEMP/devrelease.runsettings" <<EOF
-          <?xml version="1.0" encoding="utf-8"?>
-          <RunSettings>
-            <TestRunParameters>
-              <Parameter name="DevTools.PackageId" value="OELS.VehicleMapFramework.Dev" />
-              <Parameter name="DevTools.RimWorldExePath" value="$RimWorldDirectory/RimWorld" />
-              <Parameter name="DevTools.WindowMode" value="Headless" />
-            </TestRunParameters>
-          </RunSettings>
-          EOF
-
-      - name: Build NUnit test runner
-        run: |
-          dotnet restore Source/Test_NUnit/Test_NUnit.csproj \
-            /p:Configuration=ReleaseTesting \
-            /p:RimWorldDirectory="$RimWorldDirectory" \
-            /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
-            /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
-          dotnet build Source/Test_NUnit/Test_NUnit.csproj \
-            --configuration ReleaseTesting \
-            --no-restore \
-            /p:RimWorldDirectory="$RimWorldDirectory" \
-            /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
-            /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
-
-      - name: Run DevRelease Tests
-        run: |
-          NUNITTEST="$GITHUB_WORKSPACE/Source/Test_NUnit/bin/ReleaseTesting/net10.0/Test_NUnit.dll"
-          TEST_ASSEMBLIES="$RimWorldDirectory/Mods/VehicleMapFrameworkDev/Test/Assemblies"
-          DEVTOOLSTEST="$TEST_ASSEMBLIES/Test_VehicleMapFramework.dll"
-          test -f "$NUNITTEST"
-          test -f "$DEVTOOLSTEST"
-          test -f "$TEST_ASSEMBLIES/DevTools.TestAdapter.dll"
-          dotnet test "$NUNITTEST" "$DEVTOOLSTEST" \
-            --TestAdapterPath:"$TEST_ASSEMBLIES" \
-            --logger:"trx;LogFileName=devrelease_results.trx" \
-            --logger:"console;verbosity=normal" \
-            --Settings:"$RUNNER_TEMP/devrelease.runsettings" \
-            --Diag:"$RUNNER_TEMP/vstest-diag.log"
-        working-directory: Source/Test_NUnit/bin/ReleaseTesting/net10.0
-
-      - name: Upload DevRelease Test Results
-        uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: DevReleaseTestResults
-          path: |
-            **/devrelease_results.trx
-            ${{ runner.temp }}/vstest-diag.log
-
-      - name: DevRelease Test Report
-        uses: dorny/test-reporter@v3
-        if: always()
-        with:
-          name: DevRelease Tests
-          path: "**/devrelease_results.trx"
-          reporter: dotnet-trx
+    - name: DevRelease Test Report
+      uses: dorny/test-reporter@v3
+      if: always()
+      with:
+        name: DevRelease Tests
+        path: "**/devrelease_results.trx"
+        reporter: dotnet-trx
     
   deploy:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    needs: test
+    needs: build
     environment: Steam
     steps:
     - name: Download build artifacts

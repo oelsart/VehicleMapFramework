@@ -12,12 +12,19 @@ permissions:
   packages: read
 
 jobs:
-  build_vehicle_framework:
+  build:
     runs-on: ubuntu-latest
+    env:
+      RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+      Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
+      VEHICLE_FRAMEWORK_WORKSHOP_ID: 3014915404
 
     steps:
-    - name: Checkout VehicleMapFramework
+    - name: Checkout
       uses: actions/checkout@v7
+      with:
+        submodules: true
+        fetch-depth: 0
 
     - name: Checkout Vehicle Framework
       uses: actions/checkout@v7
@@ -41,42 +48,6 @@ jobs:
     - name: Build Vehicle Framework test assemblies
       run: |
         bash "$GITHUB_WORKSPACE/.github/scripts/build-vf-test-assemblies.sh"
-
-    - name: Upload Vehicle Framework assemblies
-      uses: actions/upload-artifact@v7
-      with:
-        name: ReleaseVehicleFrameworkAssemblies
-        path: Vehicle-Framework/1.7/Assemblies
-        if-no-files-found: error
-
-  build:
-    runs-on: ubuntu-latest
-    needs: build_vehicle_framework
-    env:
-      RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
-      Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
-      VEHICLE_FRAMEWORK_WORKSHOP_ID: 3014915404
-
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v7
-      with:
-        submodules: true
-        fetch-depth: 0
-
-    - name: Checkout Vehicle Framework
-      uses: actions/checkout@v7
-      with:
-        repository: SmashPhil/Vehicle-Framework
-        ref: develop
-        path: Vehicle-Framework
-        submodules: true
-
-    - name: Download Vehicle Framework assemblies
-      uses: actions/download-artifact@v8
-      with:
-        name: ReleaseVehicleFrameworkAssemblies
-        path: Vehicle-Framework/1.7/Assemblies
 
     - name: Restore Workshop cache
       uses: actions/cache/restore@v6
@@ -120,11 +91,6 @@ jobs:
         path: ~/Steam
         key: steamcmd-${{ env.MODS_HASH }}
 
-    - name: Install .NET
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: 10.0.x
-
     - name: Build Release using Workshop Vehicle Framework
       run: |
         workshop_vf_folder="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
@@ -164,89 +130,10 @@ jobs:
         path: VehicleMapFramework-${{ env.RELEASE_VERSION }}.zip
         if-no-files-found: error
 
-  test:
-    runs-on: ubuntu-latest
-    needs: build
-    env:
-      Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
-      VEHICLE_FRAMEWORK_WORKSHOP_ID: 3014915404
-
-    steps:
-    - name: Checkout
-      uses: actions/checkout@v7
-      with:
-        submodules: true
-        fetch-depth: 0
-
-    - name: Checkout Vehicle Framework
-      uses: actions/checkout@v7
-      with:
-        repository: SmashPhil/Vehicle-Framework
-        ref: develop
-        path: Vehicle-Framework
-        submodules: true
-
-    - name: Download Vehicle Framework assemblies
-      uses: actions/download-artifact@v8
-      with:
-        name: ReleaseVehicleFrameworkAssemblies
-        path: Vehicle-Framework/1.7/Assemblies
-
-    - name: Install .NET
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: 10.0.x
-
-    - name: Load Workshop IDs from YAML
-      run: |
-        mapfile -t mod_ids < <(yq eval -r '.[] | select(to_string | test("^[0-9]+$"))' "$Workshop_IDs_File")
-        if [ "${#mod_ids[@]}" -eq 0 ]; then
-          echo "::error::No numeric Workshop IDs found in $Workshop_IDs_File"
-          exit 1
-        fi
-        mod_ids+=("$VEHICLE_FRAMEWORK_WORKSHOP_ID")
-        echo "MOD_IDS=${mod_ids[*]}" >> "$GITHUB_ENV"
-
-    - name: Restore Workshop cache
-      uses: actions/cache/restore@v6
-      with:
-        path: ~/Steam
-        key: steamcmd-initial
-        restore-keys: |
-          steamcmd-
-
-    - name: Install SteamCMD
-      run: |
-        mkdir -p ~/Steam
-        if [[ ! -x ~/Steam/steamcmd.sh ]]; then
-          cd ~/Steam
-          curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar zxvf -
-        fi
-
-    - name: Download Workshop Mods
-      run: |
-        read -r -a mod_ids <<< "$MOD_IDS"
-        workshop_root="$HOME/Steam/steamapps/workshop/content/294100"
-        bash "$GITHUB_WORKSPACE/.github/scripts/download-workshop-mods.sh" \
-          "$HOME/Steam/steamcmd.sh" "$workshop_root" 294100 "${mod_ids[@]}"
-        echo "CI_SteamCMD_WorkShop=$workshop_root" >> "$GITHUB_ENV"
-
-    - name: Stage RimWorld assemblies from image
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        bash "$GITHUB_WORKSPACE/.github/scripts/stage-rimworld-image.sh"
-
-    - name: Download Release artifacts
-      uses: actions/download-artifact@v8
-      with:
-        name: VehicleMapFramework-Release
-        path: ${{ runner.temp }}/release-artifact
-
     - name: Extract Release package
       run: |
         mkdir -p "$RUNNER_TEMP/release-artifact/VehicleMapFramework"
-        unzip -q "$RUNNER_TEMP"/release-artifact/VehicleMapFramework-*.zip \
+        unzip -q "$GITHUB_WORKSPACE/VehicleMapFramework-$RELEASE_VERSION.zip" \
           -d "$RUNNER_TEMP/release-artifact/VehicleMapFramework"
 
     - name: Install Release mod and test config
@@ -270,14 +157,14 @@ jobs:
         cp "$RUNNER_TEMP/ModsConfig.xml" "$config_dir/ModsConfig.xml"
 
         bash "$GITHUB_WORKSPACE/.github/scripts/stage-workshop-mods.sh" \
-          "$CI_SteamCMD_WorkShop" "$mods_dir"
+          "$STEAM_WORKSHOP_ROOT" "$mods_dir"
         test -d "$mods_dir/2009463077"
         test -f "$mods_dir/Vehicle-Framework/About/About.xml"
 
     - name: Build Vehicle Map Framework Release test assemblies
       run: |
         test_assemblies="$RimWorldDirectory/Mods/VehicleMapFramework/Test/Assemblies"
-        workshop_vf_folder="$CI_SteamCMD_WorkShop/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
+        workshop_vf_folder="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
         test_vf_folder="$GITHUB_WORKSPACE/Vehicle-Framework"
         for assembly in CoreLib.dll SmashTools.dll Vehicles.dll; do
           test -f "$workshop_vf_folder/1.7/Assemblies/$assembly"
@@ -288,14 +175,14 @@ jobs:
         dotnet restore Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
           /p:Configuration=ReleaseTesting \
           /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
           /p:VFFolder="$workshop_vf_folder" \
           /p:TestVFFolder="$test_vf_folder"
         dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
           --configuration ReleaseTesting \
           --no-restore \
           /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
           /p:VFFolder="$workshop_vf_folder" \
           /p:TestVFFolder="$test_vf_folder" \
           /p:SkipPostBuild=true
@@ -328,12 +215,12 @@ jobs:
         dotnet restore Source/Test_NUnit/Test_NUnit.csproj \
           /p:Configuration=ReleaseTesting \
           /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT"
         dotnet build Source/Test_NUnit/Test_NUnit.csproj \
           --configuration ReleaseTesting \
           --no-restore \
           /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT"
 
     - name: Run Release Tests
       run: |
@@ -370,7 +257,7 @@ jobs:
 
   publish:
     runs-on: ubuntu-latest
-    needs: [build, test]
+    needs: build
     if: github.event_name == 'push'
     environment: Steam
     env:
