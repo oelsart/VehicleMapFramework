@@ -2,15 +2,23 @@ name: Remote Test
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '30 21 */2 * *'
+
+permissions:
+  checks: write
+  contents: read
+  packages: read
 
 jobs:
   build_and_remote_test:
     runs-on: ubuntu-latest
     
     env:
-      Solution_Name: VehicleMapFramework
+      Solution_Path: Source/VehicleMapFramework/VehicleMapFramework.slnx
       TestProject_Path: Source/Test_NUnit
       Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
+      Image_Branch: ${{ github.ref_name }}
 
     steps:
     - name: Checkout
@@ -24,9 +32,6 @@ jobs:
       with:
         dotnet-version: 10.0.x
     
-    - name: Restore Dependencies
-      run: dotnet restore ${{ env.TestProject_Path }}
-      
     - name: Load Workshop IDs from YAML
       id: load_ids
       run: |
@@ -68,6 +73,31 @@ jobs:
         
         echo "CI_SteamCMD_WorkShop=$HOME/Steam/steamapps/workshop/content/294100" >> $GITHUB_ENV
         ls -la ~/Steam/steamapps/workshop/content/294100
+
+    - name: Stage RimWorld assemblies from image
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        set -euo pipefail
+        branch_tag="$(printf '%s' "$Image_Branch" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._-' '-')"
+        image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/rimworld-game:latest-${branch_tag}"
+        echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        docker pull "$image"
+
+        container_id="$(docker create "$image")"
+        game_root="$GITHUB_WORKSPACE/../../"
+        mkdir -p "$game_root"
+        docker export "$container_id" | tar -xf - -C "$game_root" --wildcards --strip-components=1 'game/*.dll'
+        docker rm "$container_id" >/dev/null
+
+        for assembly in Assembly-CSharp.dll RimWorld.dll UnityStubs.dll Waylith.dll Waylith.Injection.dll; do
+          test -f "$game_root/$assembly"
+        done
+        echo "RimWorldDirectory=$game_root" >> "$GITHUB_ENV"
+        framework_assemblies="$CI_SteamCMD_WorkShop/3014915404/1.7/Assemblies"
+        test -d "$framework_assemblies"
+        mkdir -p "$GITHUB_WORKSPACE/../Vehicle-Framework/1.7"
+        ln -s "$framework_assemblies" "$GITHUB_WORKSPACE/../Vehicle-Framework/1.7/Assemblies"
     
     - name: Generate Content Hash
       run: |
@@ -82,16 +112,88 @@ jobs:
         enableCrossOsArchive: true
 
     - name: Restore Dependencies
-      run: dotnet restore ${{ env.TestProject_Path }}
-        
-    - name: Build Test DLL
-      run: dotnet build ${{ env.TestProject_Path }} --configuration Release --no-restore /p:SteamWorkshopRoot=${{ env.CI_SteamCMD_WorkShop }}
+      run: |
+        dotnet restore ${{ env.Solution_Path }} \
+          /p:CIBuild=true \
+          /p:RimWorldDirectory="$RimWorldDirectory" \
+          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+
+    - name: Build Solution
+      run: |
+        dotnet build ${{ env.Solution_Path }} --configuration Dev --no-restore \
+          /p:CIBuild=true \
+          /p:RimWorldDirectory="$RimWorldDirectory" \
+          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+
+    - name: Build Test Assemblies
+      run: |
+        for project in Source/Test_NUnit/Test_NUnit.csproj Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj; do
+          dotnet build "$project" --configuration Dev --no-restore \
+            /p:CIBuild=true \
+            /p:RimWorldDirectory="$RimWorldDirectory" \
+            /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+        done
+
+    - name: Checkout DevTools Test Adapter
+      uses: actions/checkout@v7
+      with:
+        repository: SmashPhil/DevTools
+        ref: develop
+        path: DevTools
+
+    - name: Build DevTools Test Adapter
+      run: |
+        test_assemblies="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies"
+        mkdir -p "$test_assemblies"
+        dotnet build DevTools/DevTools.TestAdapter/DevTools.TestAdapter.csproj \
+          --configuration Release \
+          /p:OutDir="$test_assemblies/"
+
+    - name: Configure RimWorld mods
+      run: |
+        config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+        config_dir="$config_home/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Config"
+        mkdir -p "$config_dir"
+        cat > "$config_dir/ModsConfig.xml" <<'EOF'
+        <?xml version="1.0" encoding="utf-8"?>
+        <ModsConfigData>
+          <version>1.7.5028 rev893</version>
+          <activeMods>
+            <li>brrainz.harmony</li>
+            <li>ludeon.rimworld</li>
+            <li>ludeon.rimworld.royalty</li>
+            <li>ludeon.rimworld.ideology</li>
+            <li>ludeon.rimworld.biotech</li>
+            <li>ludeon.rimworld.anomaly</li>
+            <li>ludeon.rimworld.odyssey</li>
+            <li>smashphil.vehicleframework</li>
+            <li>oels.vehiclemapframework.dev</li>
+            <li>oels.mapvehicles</li>
+            <li>mehni.pickupandhaul</li>
+          </activeMods>
+          <knownExpansions>
+            <li>ludeon.rimworld.royalty</li>
+            <li>ludeon.rimworld.ideology</li>
+            <li>ludeon.rimworld.biotech</li>
+            <li>ludeon.rimworld.anomaly</li>
+            <li>ludeon.rimworld.odyssey</li>
+          </knownExpansions>
+        </ModsConfigData>
+        EOF
       
     - name: Run Remote Tests
       run: |
-        dotnet test ${{ env.TestProject_Path }} --configuration Release --no-build \
-        --logger "trx;LogFileName=remote_results.trx" \
-        /p:SteamWorkshopRoot=${{ env.CI_SteamCMD_WorkShop }}
+        NUNITTEST="$GITHUB_WORKSPACE/${{ env.TestProject_Path }}/bin/Dev/net10.0/Test_NUnit.dll"
+        DEVTOOLSTEST="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies/Test_VehicleMapFramework.dll"
+        TEST_ASSEMBLIES="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies"
+        test -f "$NUNITTEST"
+        test -f "$DEVTOOLSTEST"
+        test -f "$TEST_ASSEMBLIES/DevTools.TestAdapter.dll"
+        dotnet test "$NUNITTEST" "$DEVTOOLSTEST" \
+          --test-adapter-path "$TEST_ASSEMBLIES" \
+          --logger "trx;LogFileName=remote_results.trx" \
+          --settings "$GITHUB_WORKSPACE/.runsettings"
+      working-directory: Source/Test_NUnit/bin/Dev/net10.0
 
     - name: Upload Remote Test Results
       uses: actions/upload-artifact@v7
@@ -107,3 +209,13 @@ jobs:
         name: Remote Tests
         path: "**/remote_results.trx"
         reporter: dotnet-trx
+
+    - name: Discord Notification
+      uses: sarisia/actions-status-discord@v1
+      if: always() && github.event_name == 'schedule'
+      with:
+        webhook: ${{ secrets.DISCORD_WEBHOOK_TEST }}
+        title: ${{ github.workflow }}
+        description: "Mod compatibility tests run every 2 days"
+        content: ${{ job.status == 'failure' && '<@1183347523843264602>' || '' }}
+        username: LS & Co. (GitHub Division)

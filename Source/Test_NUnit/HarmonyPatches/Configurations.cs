@@ -18,5 +18,5 @@ public static class Configurations
 
   public static readonly bool UseWorkshopVersion = Environment.GetEnvironmentVariable("UseWorkshopVersion") == "true";
 
-  public static readonly string RimWorldAssemblyFolder = IsRemote ? TestProjectRoot + "/Stubs" : LocalModsRoot + "/../";
+  public const string RimWorldAssemblyFolder = LocalModsRoot + "/../";
 }
