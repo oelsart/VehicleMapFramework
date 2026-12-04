@@ -193,7 +193,7 @@ jobs:
 
     - name: Run DevRelease Tests
       run: |
-        NUNITTEST="$GITHUB_WORKSPACE/Source/Test_NUnit/bin/ReleaseTesting/net10.0/Test_NUnit.dll"
+        NUNITTEST="$GITHUB_WORKSPACE/Source/Test_NUnit/bin/Dev/net10.0/Test_NUnit.dll"
         TEST_ASSEMBLIES="$RimWorldDirectory/Mods/VehicleMapFrameworkDev/Test/Assemblies"
         DEVTOOLSTEST="$TEST_ASSEMBLIES/Test_VehicleMapFramework.dll"
         test -f "$NUNITTEST"
@@ -205,7 +205,7 @@ jobs:
           --logger:"console;verbosity=normal" \
           --Settings:"$RUNNER_TEMP/devrelease.runsettings" \
           --Diag:"$RUNNER_TEMP/vstest-diag.log"
-      working-directory: Source/Test_NUnit/bin/ReleaseTesting/net10.0
+      working-directory: Source/Test_NUnit/bin/Dev/net10.0
 
     - name: Upload DevRelease Test Results
       uses: actions/upload-artifact@v7
