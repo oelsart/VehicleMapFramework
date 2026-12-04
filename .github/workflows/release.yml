@@ -81,25 +81,6 @@ jobs:
           /p:SkipPostBuild=true
         if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
 
-        $testAssemblies = Join-Path $env:RUNNER_TEMP 'VehicleMapFrameworkReleaseTestAssemblies'
-        New-Item -ItemType Directory -Force -Path $testAssemblies | Out-Null
-        dotnet restore Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj `
-          /p:CIBuild=true `
-          /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
-          /p:VFFolder="$env:STEAM_WORKSHOP_ROOT/$env:VEHICLE_FRAMEWORK_WORKSHOP_ID"
-        if ($LASTEXITCODE -ne 0) { throw 'Release test assembly restore failed' }
-        dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj `
-          --configuration Release --no-restore `
-          /p:BuildProjectReferences=false `
-          /p:OutDir="$testAssemblies/" `
-          /p:CIBuild=true `
-          /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
-          /p:VFFolder="$env:STEAM_WORKSHOP_ROOT/$env:VEHICLE_FRAMEWORK_WORKSHOP_ID"
-        if ($LASTEXITCODE -ne 0) { throw 'Release test assembly build failed' }
-        if (-not (Test-Path (Join-Path $testAssemblies 'Test_VehicleMapFramework.dll'))) {
-          throw 'Release test assembly was not built'
-        }
-
         if ($env:RELEASE_VERSION -notmatch '^[A-Za-z0-9._-]+$') {
           throw "Invalid version label: $env:RELEASE_VERSION"
         }
@@ -119,13 +100,6 @@ jobs:
         path: |
           VehicleMapFramework
           VehicleMapFramework-${{ env.RELEASE_VERSION }}.zip
-        if-no-files-found: error
-
-    - name: Upload Release test assemblies
-      uses: actions/upload-artifact@v7
-      with:
-        name: VehicleMapFrameworkReleaseTestAssemblies
-        path: ${{ runner.temp }}/VehicleMapFrameworkReleaseTestAssemblies
         if-no-files-found: error
 
   test:
@@ -222,21 +196,15 @@ jobs:
         name: VehicleMapFramework-Release
         path: ${{ runner.temp }}/release-artifact
 
-    - name: Stage Release mod and test assemblies
-      uses: actions/download-artifact@v8
-      with:
-        name: VehicleMapFrameworkReleaseTestAssemblies
-        path: ${{ runner.temp }}/rimworld/Mods/VehicleMapFramework/Test/Assemblies
-
     - name: Install Release mod and test config
       run: |
         mods_dir="$RimWorldDirectory/Mods"
         mkdir -p "$mods_dir"
         cp -a "$RUNNER_TEMP/release-artifact/VehicleMapFramework/." "$mods_dir/VehicleMapFramework/"
         mkdir -p "$mods_dir/VehicleMapFramework/Configs"
+        mkdir -p "$mods_dir/VehicleMapFramework/Test/Assemblies"
         cp Dev/Configs/UnitTestConfig.xml "$mods_dir/VehicleMapFramework/Configs/UnitTestConfig.xml"
         test -f "$mods_dir/VehicleMapFramework/About/About.xml"
-        test -f "$mods_dir/VehicleMapFramework/Test/Assemblies/Test_VehicleMapFramework.dll"
         sed 's/oels\.vehiclemapframework\.dev/oels.vehiclemapframework/g' \
           Dev/ModsConfig.xml > "$RUNNER_TEMP/ModsConfig.xml"
 
@@ -262,6 +230,24 @@ jobs:
         for assembly in CoreLib.dll DevTools.dll SmashTools.dll Test_Vehicles.dll Vehicles.dll; do
           test -f "$assemblies/$assembly"
         done
+
+    - name: Build Vehicle Map Framework Release test assemblies
+      run: |
+        test_assemblies="$RimWorldDirectory/Mods/VehicleMapFramework/Test/Assemblies"
+        dotnet restore Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
+          /p:RimWorldDirectory="$RimWorldDirectory" \
+          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
+        dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
+          --configuration Release \
+          --no-restore \
+          /p:DefineConstants=UNITY_ASSERTIONS \
+          /p:RimWorldDirectory="$RimWorldDirectory" \
+          /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
+          /p:SkipPostBuild=true
+        cp -a "$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies/." "$test_assemblies/"
+        test -f "$test_assemblies/Test_VehicleMapFramework.dll"
 
     - name: Build DevTools Test Adapter
       run: |
