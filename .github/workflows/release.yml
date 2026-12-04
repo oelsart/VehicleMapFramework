@@ -286,14 +286,14 @@ jobs:
           test -f "$test_vf_folder/1.7/Assemblies/$assembly"
         done
         dotnet restore Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
+          /p:Configuration=ReleaseTesting \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
           /p:VFFolder="$workshop_vf_folder" \
           /p:TestVFFolder="$test_vf_folder"
         dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj \
-          --configuration Release \
+          --configuration ReleaseTesting \
           --no-restore \
-          /p:DefineConstants=UNITY_ASSERTIONS \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
           /p:VFFolder="$workshop_vf_folder" \
@@ -316,7 +316,7 @@ jobs:
         <?xml version="1.0" encoding="utf-8"?>
         <RunSettings>
           <TestRunParameters>
-            <Parameter name="DevTools.PackageId" value="OELS.VehicleMapFramework.Dev" />
+            <Parameter name="DevTools.PackageId" value="OELS.VehicleMapFramework" />
             <Parameter name="DevTools.RimWorldExePath" value="$RimWorldDirectory/RimWorld" />
             <Parameter name="DevTools.WindowMode" value="Headless" />
           </TestRunParameters>
@@ -326,17 +326,18 @@ jobs:
     - name: Build NUnit test runner
       run: |
         dotnet restore Source/Test_NUnit/Test_NUnit.csproj \
+          /p:Configuration=ReleaseTesting \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
         dotnet build Source/Test_NUnit/Test_NUnit.csproj \
-          --configuration Release \
+          --configuration ReleaseTesting \
           --no-restore \
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
 
     - name: Run Release Tests
       run: |
-        nunit_test="$GITHUB_WORKSPACE/Source/Test_NUnit/bin/Release/net10.0/Test_NUnit.dll"
+        nunit_test="$GITHUB_WORKSPACE/Source/Test_NUnit/bin/ReleaseTesting/net10.0/Test_NUnit.dll"
         test_assemblies="$RimWorldDirectory/Mods/VehicleMapFramework/Test/Assemblies"
         devtools_test="$test_assemblies/Test_VehicleMapFramework.dll"
         test -f "$nunit_test"
@@ -348,7 +349,7 @@ jobs:
           --logger:"console;verbosity=normal" \
           --Settings:"$RUNNER_TEMP/release.runsettings" \
           --Diag:"$RUNNER_TEMP/vstest-diag.log"
-      working-directory: Source/Test_NUnit/bin/Release/net10.0
+      working-directory: Source/Test_NUnit/bin/ReleaseTesting/net10.0
 
     - name: Upload Release Test Results
       uses: actions/upload-artifact@v7

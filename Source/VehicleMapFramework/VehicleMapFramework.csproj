@@ -4,7 +4,7 @@
     <RootNamespace>VehicleMapFramework</RootNamespace>
     <AssemblyName>VehicleMapFramework</AssemblyName>
     <OutDir>$(ModDir)\1.7\Assemblies\</OutDir>
-    <Configurations>Debug;Dev;Release;DevRelease</Configurations>
+    <Configurations>Debug;Dev;Release;ReleaseTesting</Configurations>
     <Platforms>AnyCPU</Platforms>
   </PropertyGroup>
 
@@ -38,7 +38,7 @@
 
   <PropertyGroup>
     <AboutFolderPath Condition="'$(AboutXmlPath)' == ''">../../About</AboutFolderPath>
-    <AboutFolderPath Condition="'$(Configuration)'=='Dev'or'$(Configuration)'=='DevRelease'">../../Dev/About</AboutFolderPath>
+    <AboutFolderPath Condition="'$(Configuration)'=='Dev'or'$(Configuration)'=='ReleaseTesting'">../../Dev/About</AboutFolderPath>
   </PropertyGroup>
   <Target Name="UpdateVersion" AfterTargets="PostBuildEvent" Condition="'$(SkipPostBuild)' != 'true'">
     <Exec Command="powershell.exe -ExecutionPolicy Bypass -File &quot;$(ProjectDir)UpdateAboutXmlVersion.ps1&quot; -AboutXmlPath &quot;$(AboutFolderPath)/About.xml&quot; -BuiltDllPath &quot;$(TargetPath)&quot;"/>

@@ -2,7 +2,7 @@
   <PropertyGroup>
     <RootNamespace>VehicleMapFramework.Test</RootNamespace>
     <GenerateDependencyFile>true</GenerateDependencyFile>
-    <Configurations>Debug;Dev;Release;DevRelease</Configurations>
+    <Configurations>Debug;Dev;Release;ReleaseTesting</Configurations>
     <Platforms>AnyCPU</Platforms>
   </PropertyGroup>
 

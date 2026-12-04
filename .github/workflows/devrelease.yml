@@ -181,6 +181,7 @@ jobs:
       run: |
         $vfFolder = Join-Path $env:GITHUB_WORKSPACE 'Vehicle-Framework'
         dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx `
+          /p:Configuration=ReleaseTesting `
           /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
           /p:VFFolder="$vfFolder"
     
@@ -189,39 +190,13 @@ jobs:
         $workshopRoot = $env:STEAM_WORKSHOP_ROOT
         $vfFolder = Join-Path $env:GITHUB_WORKSPACE 'Vehicle-Framework'
         dotnet build Source/VehicleMapFramework/VehicleMapFramework.slnx `
-          --configuration DevRelease --no-restore `
+          --configuration ReleaseTesting --no-restore `
           /p:CIBuild=true `
           /p:SteamWorkshopRoot="$workshopRoot" `
           /p:VFFolder="$vfFolder"
 
-    - name: Build DevTools test assembly
-      run: |
-        $workshopRoot = $env:STEAM_WORKSHOP_ROOT
-        $vfFolder = Join-Path $env:GITHUB_WORKSPACE 'Vehicle-Framework'
-        dotnet restore Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj `
-          /p:CIBuild=true `
-          /p:SteamWorkshopRoot="$workshopRoot" `
-          /p:VFFolder="$vfFolder"
-        $testBuildOutput = Join-Path $env:RUNNER_TEMP 'dev-test-build'
-        dotnet build Source/VehicleMapFramework/VehicleMapFramework.csproj `
-          --configuration Dev --no-restore `
-          /p:OutDir="$testBuildOutput/" `
-          /p:CIBuild=true `
-          /p:SteamWorkshopRoot="$workshopRoot" `
-          /p:VFFolder="$vfFolder" `
-          /p:SkipCopyToDev=true `
-          /p:SkipPostBuild=true
-        # Keep Unity assertions enabled in tests without rebuilding the DevRelease mod DLL.
-        dotnet build Source/Test_VehicleMapFramework/Test_VehicleMapFramework.csproj `
-          --configuration Dev --no-restore `
-          /p:BuildProjectReferences=false `
-          /p:CIBuild=true `
-          /p:SteamWorkshopRoot="$workshopRoot" `
-          /p:VFFolder="$vfFolder" `
-          /p:SkipCopyToDev=true `
-          /p:SkipPostBuild=true
         if (-not (Test-Path ../VehicleMapFrameworkDev/Test/Assemblies/Test_VehicleMapFramework.dll)) {
-          throw 'DevTools test assembly was not built'
+          throw 'ReleaseTesting did not build the DevTools test assembly'
         }
     
     - name: Move dev folder
@@ -425,11 +400,12 @@ jobs:
       - name: Build NUnit test runner
         run: |
           dotnet restore Source/Test_NUnit/Test_NUnit.csproj \
+            /p:Configuration=ReleaseTesting \
             /p:RimWorldDirectory="$RimWorldDirectory" \
             /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
             /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
           dotnet build Source/Test_NUnit/Test_NUnit.csproj \
-            --configuration DevRelease \
+            --configuration ReleaseTesting \
             --no-restore \
             /p:RimWorldDirectory="$RimWorldDirectory" \
             /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
@@ -437,7 +413,7 @@ jobs:
 
       - name: Run DevRelease Tests
         run: |
-          NUNITTEST="$GITHUB_WORKSPACE/Source/Test_NUnit/bin/DevRelease/net10.0/Test_NUnit.dll"
+          NUNITTEST="$GITHUB_WORKSPACE/Source/Test_NUnit/bin/ReleaseTesting/net10.0/Test_NUnit.dll"
           TEST_ASSEMBLIES="$RimWorldDirectory/Mods/VehicleMapFrameworkDev/Test/Assemblies"
           DEVTOOLSTEST="$TEST_ASSEMBLIES/Test_VehicleMapFramework.dll"
           test -f "$NUNITTEST"
@@ -449,7 +425,7 @@ jobs:
             --logger:"console;verbosity=normal" \
             --Settings:"$RUNNER_TEMP/devrelease.runsettings" \
             --Diag:"$RUNNER_TEMP/vstest-diag.log"
-        working-directory: Source/Test_NUnit/bin/DevRelease/net10.0
+        working-directory: Source/Test_NUnit/bin/ReleaseTesting/net10.0
 
       - name: Upload DevRelease Test Results
         uses: actions/upload-artifact@v7
