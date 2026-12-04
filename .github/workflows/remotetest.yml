@@ -186,6 +186,20 @@ jobs:
         cp "$GITHUB_WORKSPACE/LICENSE" "$dev_mod/LICENSE"
         cp "$GITHUB_WORKSPACE/LICENSE.VehicleFramework" "$dev_mod/LICENSE.VehicleFramework"
 
+    - name: Stage mods in RimWorld installation
+      run: |
+        mods_dir="$RimWorldDirectory/Mods"
+        mkdir -p "$mods_dir"
+        for mod_path in "$CI_SteamCMD_WorkShop"/*; do
+          [ -d "$mod_path" ] || continue
+          mod_id="${mod_path##*/}"
+          ln -s "$mod_path" "$mods_dir/$mod_id"
+        done
+        ln -s "$GITHUB_WORKSPACE/Vehicle-Framework" "$mods_dir/Vehicle-Framework"
+        ln -s "$GITHUB_WORKSPACE/../VehicleMapFrameworkDev" "$mods_dir/VehicleMapFrameworkDev"
+        test -f "$mods_dir/Vehicle-Framework/About/About.xml"
+        test -f "$mods_dir/VehicleMapFrameworkDev/About/About.xml"
+
     - name: Build DevTools Test Adapter
       run: |
         test_assemblies="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies"

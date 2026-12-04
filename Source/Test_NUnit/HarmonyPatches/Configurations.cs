@@ -18,5 +18,6 @@ public static class Configurations
 
   public static readonly bool UseWorkshopVersion = Environment.GetEnvironmentVariable("UseWorkshopVersion") == "true";
 
-  public const string RimWorldAssemblyFolder = LocalModsRoot + "/../";
+  public static readonly string RimWorldAssemblyFolder =
+    Environment.GetEnvironmentVariable("RimWorldDirectory") ?? LocalModsRoot + "/../";
 }
