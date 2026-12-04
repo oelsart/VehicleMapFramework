@@ -81,7 +81,9 @@ public static class Patch_Selector_SelectorOnGUI_BeforeMainTabs
       {
         Find.WorldSelector.ClearSelection();
         Find.WorldSelector.Select(caravan, false);
+#if !DEV // TODO VF Updates: Ext_Caravans::EnsureWorldGridInitialized will be obsolete in next VF update.
         caravan.EnsureWorldGridInitialized();
+#endif
         Find.WorldSelector.WorldSelectorOnGUI();
         Event.current.Use();
       }
