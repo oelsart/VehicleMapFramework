@@ -258,7 +258,7 @@ jobs:
         test -f "$NUNITTEST"
         test -f "$DEVTOOLSTEST"
         test -f "$TEST_ASSEMBLIES/DevTools.TestAdapter.dll"
-        dotnet vstest "$NUNITTEST" "$DEVTOOLSTEST" \
+        dotnet test "$NUNITTEST" "$DEVTOOLSTEST" \
           --TestAdapterPath:"$TEST_ASSEMBLIES" \
           --logger:"trx;LogFileName=remote_results.trx" \
           --logger:"console;verbosity=normal" \
