@@ -1,7 +1,39 @@
 ﻿<Project>
+  <PropertyGroup>
+    <ModRoot>$(MSBuildThisFileDirectory)..\..\</ModRoot>
+    <DevRoot>$(ModRoot)..\VehicleMapFrameworkDev\</DevRoot>
+  </PropertyGroup>
+
   <Target Name="CopyToDev"
           AfterTargets="Build"
           Condition="'$(Configuration)'=='Dev' and '$(SkipCopyToDev)' != 'true'">
-    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)CopyToDev.ps1&quot; -SolutionDir &quot;$(MSBuildThisFileDirectory)&quot;" />
+    <RemoveDir Directories="$(DevRoot)1.5;$(DevRoot)1.6;$(DevRoot)1.7;$(DevRoot)Common;$(DevRoot)About" />
+
+    <ItemGroup>
+      <_DevCopy Include="$(ModRoot)1.5\**\*">
+        <DestinationRoot>$(DevRoot)1.5</DestinationRoot>
+      </_DevCopy>
+      <_DevCopy Include="$(ModRoot)1.6\**\*"
+                Exclude="$(ModRoot)1.6\**\AssetBundles\**\*">
+        <DestinationRoot>$(DevRoot)1.6</DestinationRoot>
+      </_DevCopy>
+      <_DevCopy Include="$(ModRoot)1.7\**\*">
+        <DestinationRoot>$(DevRoot)1.7</DestinationRoot>
+      </_DevCopy>
+      <_DevCopy Include="$(ModRoot)Common\**\*">
+        <DestinationRoot>$(DevRoot)Common</DestinationRoot>
+      </_DevCopy>
+      <_DevCopy Include="$(ModRoot)Dev\About\**\*">
+        <DestinationRoot>$(DevRoot)About</DestinationRoot>
+      </_DevCopy>
+      <_DevCopy Include="$(ModRoot)Dev\LoadFolders.xml;$(ModRoot)LICENSE;$(ModRoot)LICENSE.VehicleFramework">
+        <DestinationRoot>$(DevRoot)</DestinationRoot>
+      </_DevCopy>
+    </ItemGroup>
+
+    <MakeDir Directories="@(_DevCopy->'%(DestinationRoot)\%(RecursiveDir)')" />
+    <Copy SourceFiles="@(_DevCopy)"
+          DestinationFiles="@(_DevCopy->'%(DestinationRoot)\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
   </Target>
 </Project>

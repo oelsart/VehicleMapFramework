@@ -40,8 +40,20 @@
     <AboutFolderPath Condition="'$(AboutXmlPath)' == ''">../../About</AboutFolderPath>
     <AboutFolderPath Condition="'$(Configuration)'=='Dev'or'$(Configuration)'=='ReleaseTesting'">../../Dev/About</AboutFolderPath>
   </PropertyGroup>
-  <Target Name="UpdateVersion" AfterTargets="PostBuildEvent" Condition="'$(SkipPostBuild)' != 'true'">
-    <Exec Command="powershell.exe -ExecutionPolicy Bypass -File &quot;$(ProjectDir)UpdateAboutXmlVersion.ps1&quot; -AboutXmlPath &quot;$(AboutFolderPath)/About.xml&quot; -BuiltDllPath &quot;$(TargetPath)&quot;"/>
+  <Target Name="UpdateVersion"
+          AfterTargets="PostBuildEvent"
+          Condition="'$(SkipPostBuild)' != 'true'">
+    <GetAssemblyIdentity AssemblyFiles="$(TargetPath)">
+      <Output TaskParameter="Assemblies" ItemName="_BuiltAssemblyIdentity" />
+    </GetAssemblyIdentity>
+    <PropertyGroup>
+      <_BuiltAssemblyVersion>@(_BuiltAssemblyIdentity->'%(Version)')</_BuiltAssemblyVersion>
+      <_AboutModVersion>$([System.Version]::Parse('$(_BuiltAssemblyVersion)').ToString(3))</_AboutModVersion>
+      <_AboutXmlPath>$([System.IO.Path]::GetFullPath('$(AboutFolderPath)/About.xml', '$(MSBuildProjectDirectory)'))</_AboutXmlPath>
+    </PropertyGroup>
+    <XmlPoke XmlInputPath="$(_AboutXmlPath)"
+             Query="/ModMetaData/modVersion"
+             Value="$(_AboutModVersion)" />
   </Target>
 
   <!-- Manual Patches -->
