@@ -174,7 +174,7 @@ jobs:
 
     - name: Stage Dev mod for remote tests
       run: |
-        dev_mod="$GITHUB_WORKSPACE/VehicleMapFrameworkDev"
+        dev_mod="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev"
         mkdir -p "$dev_mod"
         for directory in 1.5 1.6 1.7 Common; do
           mkdir -p "$dev_mod/$directory"
@@ -196,18 +196,11 @@ jobs:
             /p:SkipPostBuild=true
         done
 
-    - name: Checkout DevTools Test Adapter
-      uses: actions/checkout@v7
-      with:
-        repository: SmashPhil/DevTools
-        ref: develop
-        path: DevTools
-
     - name: Build DevTools Test Adapter
       run: |
-        test_assemblies="$GITHUB_WORKSPACE/VehicleMapFrameworkDev/Test/Assemblies"
+        test_assemblies="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies"
         mkdir -p "$test_assemblies"
-        dotnet build DevTools/DevTools.TestAdapter/DevTools.TestAdapter.csproj \
+        dotnet build Vehicle-Framework/DevTools/DevTools.TestAdapter/DevTools.TestAdapter.csproj \
           --configuration Release \
           /p:OutDir="$test_assemblies/"
         test -f "$test_assemblies/DevTools.TestAdapter.dll"
@@ -260,15 +253,17 @@ jobs:
     - name: Run Remote Tests
       run: |
         NUNITTEST="$GITHUB_WORKSPACE/${{ env.TestProject_Path }}/bin/Dev/net10.0/Test_NUnit.dll"
-        TEST_ASSEMBLIES="$GITHUB_WORKSPACE/VehicleMapFrameworkDev/Test/Assemblies"
+        TEST_ASSEMBLIES="$GITHUB_WORKSPACE/../VehicleMapFrameworkDev/Test/Assemblies"
         DEVTOOLSTEST="$TEST_ASSEMBLIES/Test_VehicleMapFramework.dll"
         test -f "$NUNITTEST"
         test -f "$DEVTOOLSTEST"
         test -f "$TEST_ASSEMBLIES/DevTools.TestAdapter.dll"
-        dotnet test "$NUNITTEST" "$DEVTOOLSTEST" \
-          --test-adapter-path "$TEST_ASSEMBLIES" \
-          --logger "trx;LogFileName=remote_results.trx" \
-          --settings "$RUNNER_TEMP/remote.runsettings"
+        dotnet vstest "$NUNITTEST" "$DEVTOOLSTEST" \
+          --TestAdapterPath:"$TEST_ASSEMBLIES" \
+          --logger:"trx;LogFileName=remote_results.trx" \
+          --logger:"console;verbosity=normal" \
+          --Settings:"$RUNNER_TEMP/remote.runsettings" \
+          --Diag:"$RUNNER_TEMP/vstest-diag.log"
       working-directory: Source/Test_NUnit/bin/Dev/net10.0
 
     - name: Upload Remote Test Results
@@ -276,7 +271,9 @@ jobs:
       if: always()
       with:
         name: RemoteTestResults
-        path: "**/remote_results.trx"
+        path: |
+          **/remote_results.trx
+          ${{ runner.temp }}/vstest-diag.log
 
     - name: Remote Test Report
       uses: dorny/test-reporter@v3
