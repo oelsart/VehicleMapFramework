@@ -74,7 +74,7 @@ jobs:
           throw 'Vehicle Framework 1.7 assemblies were not downloaded'
         }
         "STEAM_WORKSHOP_ROOT=$workshopRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-    - name: Build Release
+    - name: Build Release using Workshop Vehicle Framework
       shell: pwsh
       run: |
         dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx `

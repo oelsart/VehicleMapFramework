@@ -96,12 +96,20 @@ jobs:
     
     - name: Restore Dependencies
       run: |
-        dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx
+        $vfFolder = Join-Path $env:GITHUB_WORKSPACE 'Vehicle-Framework'
+        dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx `
+          /p:SteamWorkshopRoot="$env:STEAM_WORKSHOP_ROOT" `
+          /p:VFFolder="$vfFolder"
     
     - name: Build DLL
       run: |
         $workshopRoot = $env:STEAM_WORKSHOP_ROOT
-        dotnet build Source/VehicleMapFramework/VehicleMapFramework.slnx -c DevRelease --no-restore /p:CIBuild=true /p:SteamWorkshopRoot=$workshopRoot
+        $vfFolder = Join-Path $env:GITHUB_WORKSPACE 'Vehicle-Framework'
+        dotnet build Source/VehicleMapFramework/VehicleMapFramework.slnx `
+          --configuration DevRelease --no-restore `
+          /p:CIBuild=true `
+          /p:SteamWorkshopRoot="$workshopRoot" `
+          /p:VFFolder="$vfFolder"
     
     - name: Move dev folder
       run: Move-Item ../VehicleMapFrameworkDev VehicleMapFrameworkDev
@@ -142,7 +150,6 @@ jobs:
 
     env:
       Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
-      VEHICLE_FRAMEWORK_WORKSHOP_ID: 3014915404
 
     steps:
       - name: Checkout
@@ -257,16 +264,10 @@ jobs:
           mods_dir="$RimWorldDirectory/Mods"
           mkdir -p "$mods_dir"
           echo "LocalModsRoot=$mods_dir" >> "$GITHUB_ENV"
-          workshop_dir="$HOME/.steam/steam/steamapps/workshop/content/294100"
-          mkdir -p "$workshop_dir"
-          for mod_path in "$CI_SteamCMD_WorkShop"/*; do
-            [ -d "$mod_path" ] || continue
-            mod_id="${mod_path##*/}"
-            [ "$mod_id" = "$VEHICLE_FRAMEWORK_WORKSHOP_ID" ] && continue
-            ln -s "$mod_path" "$workshop_dir/$mod_id"
-          done
           ln -s "$GITHUB_WORKSPACE/Vehicle-Framework" "$mods_dir/Vehicle-Framework"
-          test ! -e "$workshop_dir/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
+          bash "$GITHUB_WORKSPACE/.github/scripts/stage-workshop-mods.sh" \
+            "$CI_SteamCMD_WorkShop" "$mods_dir"
+          test -d "$mods_dir/2023507013"
           test -f "$mods_dir/VehicleMapFrameworkDev/About/About.xml"
           test -f "$mods_dir/Vehicle-Framework/About/About.xml"
 
@@ -315,12 +316,14 @@ jobs:
         run: |
           dotnet restore Source/Test_NUnit/Test_NUnit.csproj \
             /p:RimWorldDirectory="$RimWorldDirectory" \
-            /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+            /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+            /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
           dotnet build Source/Test_NUnit/Test_NUnit.csproj \
             --configuration DevRelease \
             --no-restore \
             /p:RimWorldDirectory="$RimWorldDirectory" \
-            /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop"
+            /p:SteamWorkshopRoot="$CI_SteamCMD_WorkShop" \
+            /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
 
       - name: Run DevRelease Tests
         run: |
