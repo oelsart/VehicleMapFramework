@@ -65,7 +65,8 @@ public class AssemblyLoader(string version, string workshopPath, string localMod
       var folder = TryLoadFolder(fullPath);
       if (folder is null)
         continue;
-      foreach (var fileInfo in folder.GetFiles("*.dll", SearchOption.AllDirectories))
+      foreach (var fileInfo in folder.GetFiles("*.dll", SearchOption.AllDirectories)
+                 .Where(file => !file.Name.EndsWith(".resources.dll", StringComparison.OrdinalIgnoreCase)))
       {
         try
         {
