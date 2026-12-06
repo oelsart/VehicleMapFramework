@@ -109,7 +109,7 @@ jobs:
     - name: Download packaged mod for testing
       uses: actions/download-artifact@v8
       with:
-        artifact-ids: ${{ steps.upload_mod.outputs.artifact-id }}
+        name: VehicleMapFramework
         path: ${{ runner.temp }}/release-mod/VehicleMapFramework
 
     - name: Install Release mod and test config
