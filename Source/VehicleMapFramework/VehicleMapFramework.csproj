@@ -38,7 +38,7 @@
 
   <PropertyGroup>
     <AboutFolderPath Condition="'$(AboutXmlPath)' == ''">../../About</AboutFolderPath>
-    <AboutFolderPath Condition="'$(Configuration)'=='Dev'or'$(Configuration)'=='ReleaseTesting'">../../Dev/About</AboutFolderPath>
+    <AboutFolderPath Condition="'$(Configuration)'=='Dev'">../../Dev/About</AboutFolderPath>
   </PropertyGroup>
   <Target Name="UpdateVersion"
           AfterTargets="PostBuildEvent"
@@ -54,6 +54,7 @@
     <XmlPoke XmlInputPath="$(_AboutXmlPath)"
              Query="/ModMetaData/modVersion"
              Value="$(_AboutModVersion)" />
+	  <Message Text="VehicleMapFramework: $(_AboutModVersion)" Importance="high" />
   </Target>
 
   <!-- Manual Patches -->
