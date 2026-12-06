@@ -14,8 +14,11 @@ public class CompAdditionalGraphicsChild : ThingComp
 
   public override void PostSpawnSetup(bool respawningAfterLoad)
   {
-    parentThing = parent.Position.GetFirstThingWithComp<CompDrawAdditionalGraphicsOpacity>(parent.Map);
-    parentThing?.GetComp<CompDrawAdditionalGraphicsOpacity>()?.children.Add(this);
+    LongEventHandler.ExecuteWhenFinished(() =>
+    {
+      parentThing = parent.Position.GetFirstThingWithComp<CompDrawAdditionalGraphicsOpacity>(parent.Map);
+      parentThing?.GetComp<CompDrawAdditionalGraphicsOpacity>()?.children.Add(this);
+    });
   }
 
   public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish)
