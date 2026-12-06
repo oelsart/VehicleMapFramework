@@ -194,12 +194,14 @@ public class CompWirelessTransmitter : CompPowerNetLink, IThingGlower
   }
 
   [Conditional("DEV")]
+  [Conditional("RELEASETESTING")]
   public void SetMode(PowerTransferMode _mode)
   {
     mode = _mode;
   }
 
   [Conditional("DEV")]
+  [Conditional("RELEASETESTING")]
   public void SetMaxPush(float max)
   {
     maxPushSetting = max;
