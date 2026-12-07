@@ -260,4 +260,4 @@ jobs:
         webhook: ${{ secrets.DISCORD_WEBHOOK_UPDATE }}
         title: 'Release: ${{ github.ref_name }}'
         username: LS & Co. (GitHub Division)
-        url: "https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}"
+        url: "https://steamcommunity.com/sharedfiles/filedetails/?id=3426502333"
