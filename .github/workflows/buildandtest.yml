@@ -74,8 +74,7 @@ jobs:
         dotnet build ${{ env.Solution_Path }} --configuration Release --no-restore \
           /p:CIBuild=true \
           /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
-          /p:VFFolder="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID" \
-          /p:SkipPostBuild=true
+          /p:VFFolder="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
 
     - name: Upload build artifacts
       uses: actions/upload-artifact@v7
@@ -115,9 +114,7 @@ jobs:
           /p:RimWorldDirectory="$RimWorldDirectory" \
           /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
           /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
-          /p:TestVFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
-          /p:SkipCopyToDev=true \
-          /p:SkipPostBuild=true
+          /p:TestVFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
 
     - name: Stage Dev mod for remote tests
       run: |

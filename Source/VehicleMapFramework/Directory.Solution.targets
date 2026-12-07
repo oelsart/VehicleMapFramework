@@ -6,7 +6,7 @@
 
   <Target Name="CopyToDev"
           AfterTargets="Build"
-          Condition="'$(Configuration)'=='Dev' and '$(SkipCopyToDev)' != 'true'">
+          Condition="'$(Configuration)'=='Dev'">
     <RemoveDir Directories="$(DevRoot)1.5;$(DevRoot)1.6;$(DevRoot)1.7;$(DevRoot)Common;$(DevRoot)About;$(DevRoot)Configs;$(DevRoot)Test" />
 
     <ItemGroup>

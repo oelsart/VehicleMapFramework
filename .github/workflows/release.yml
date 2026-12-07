@@ -80,8 +80,7 @@ jobs:
           /p:CIBuild=true \
           /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
           /p:VFFolder="$workshop_vf_folder" \
-          /p:TestVFFolder="$GITHUB_WORKSPACE/Vehicle-Framework" \
-          /p:SkipPostBuild=true
+          /p:TestVFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
 
         if [[ ! "$RELEASE_VERSION" =~ ^[A-Za-z0-9._-]+$ ]]; then
           echo "::error::Invalid version label: $RELEASE_VERSION"

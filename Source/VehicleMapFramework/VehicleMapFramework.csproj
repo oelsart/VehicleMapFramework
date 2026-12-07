@@ -41,8 +41,7 @@
     <AboutFolderPath Condition="'$(Configuration)'=='Dev'">../../Dev/About</AboutFolderPath>
   </PropertyGroup>
   <Target Name="UpdateVersion"
-          AfterTargets="PostBuildEvent"
-          Condition="'$(SkipPostBuild)' != 'true'">
+          AfterTargets="PostBuildEvent">
     <GetAssemblyIdentity AssemblyFiles="$(TargetPath)">
       <Output TaskParameter="Assemblies" ItemName="_BuiltAssemblyIdentity" />
     </GetAssemblyIdentity>
