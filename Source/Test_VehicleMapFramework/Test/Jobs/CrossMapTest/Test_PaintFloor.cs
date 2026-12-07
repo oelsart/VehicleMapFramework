@@ -4,13 +4,10 @@ using Verse;
 
 namespace VehicleMapFramework.Test;
 
-internal class Test_PairtFloor(VehicleGroup group) : CrossMapWorkGiverTestBase(group)
+internal class Test_PaintFloor(VehicleGroup group) : CrossMapWorkGiverTestBase(group)
 {
-
   private IntVec3 cell;
-
   private Thing dye;
-
   private TerrainDef terrain;
 
   public override WorkGiverDef WorkGiverDef => DefDatabase<WorkGiverDef>.GetNamed("PaintFloor");
