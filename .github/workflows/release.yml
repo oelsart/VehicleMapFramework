@@ -239,6 +239,12 @@ jobs:
         name: ${{ github.ref_name }}
         files: VehicleMapFramework-${{ github.ref_name }}.zip
 
+    - name: Disable Docker seccomp security profile (Fix SteamCMD network issue)
+      run: |
+        sudo mkdir -p /etc/docker
+        echo '{"seccomp-profile": "unconfined"}' | sudo tee /etc/docker/daemon.json
+        sudo systemctl restart docker
+
     - name: Deploy to Steam Workshop
       uses: m00nl1ght-dev/steam-workshop-deploy@v4
       with:
