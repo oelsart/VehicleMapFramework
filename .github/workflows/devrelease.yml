@@ -65,32 +65,21 @@ jobs:
       with:
         path: ~/Steam
         key: steamcmd-${{ env.MODS_HASH }}
-
-    - name: Restore Dependencies
+    
+    - name: Build
       run: |
         vf_folder="$GITHUB_WORKSPACE/Vehicle-Framework"
-        workshop_vf_folder="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
-        for assembly in CoreLib.dll SmashTools.dll Vehicles.dll; do
-          test -f "$workshop_vf_folder/1.7/Assemblies/$assembly"
-        done
         dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx \
           /p:Configuration=Dev \
           /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
-          /p:VFFolder="$workshop_vf_folder" \
+          /p:VFFolder="$vf_folder" \
           /p:TestVFFolder="$vf_folder"
-    
-    - name: Build DLL
-      run: |
-        workshop_vf_folder="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
-        vf_folder="$GITHUB_WORKSPACE/Vehicle-Framework"
         dotnet build Source/VehicleMapFramework/VehicleMapFramework.slnx \
           --configuration Dev --no-restore \
           /p:CIBuild=true \
           /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
-          /p:VFFolder="$workshop_vf_folder" \
+          /p:VFFolder="$vf_folder" \
           /p:TestVFFolder="$vf_folder"
-
-        test -f Test/Assemblies/Test_VehicleMapFramework.dll
     
     - name: Move dev folder
       run: mv ../VehicleMapFrameworkDev VehicleMapFrameworkDev
@@ -152,20 +141,6 @@ jobs:
           </TestRunParameters>
         </RunSettings>
         EOF
-
-    - name: Build NUnit test runner
-      run: |
-        dotnet restore Source/Test_NUnit/Test_NUnit.csproj \
-          /p:Configuration=Dev \
-          /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
-          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
-        dotnet build Source/Test_NUnit/Test_NUnit.csproj \
-          --configuration Dev \
-          --no-restore \
-          /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
-          /p:VFFolder="$GITHUB_WORKSPACE/Vehicle-Framework"
 
     - name: Run DevRelease Tests
       id: run_devrelease_tests

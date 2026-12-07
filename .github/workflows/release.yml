@@ -67,12 +67,9 @@ jobs:
         path: ~/Steam
         key: steamcmd-${{ env.MODS_HASH }}
 
-    - name: Build Release using Workshop Vehicle Framework
+    - name: Build
       run: |
         workshop_vf_folder="$STEAM_WORKSHOP_ROOT/$VEHICLE_FRAMEWORK_WORKSHOP_ID"
-        for assembly in CoreLib.dll SmashTools.dll Vehicles.dll; do
-          test -f "$workshop_vf_folder/1.7/Assemblies/$assembly"
-        done
         dotnet restore Source/VehicleMapFramework/VehicleMapFramework.slnx \
           /p:Configuration=ReleaseTesting \
           /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT" \
@@ -172,18 +169,6 @@ jobs:
           </TestRunParameters>
         </RunSettings>
         EOF
-
-    - name: Build NUnit test runner
-      run: |
-        dotnet restore Source/Test_NUnit/Test_NUnit.csproj \
-          /p:Configuration=ReleaseTesting \
-          /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT"
-        dotnet build Source/Test_NUnit/Test_NUnit.csproj \
-          --configuration ReleaseTesting \
-          --no-restore \
-          /p:RimWorldDirectory="$RimWorldDirectory" \
-          /p:SteamWorkshopRoot="$STEAM_WORKSHOP_ROOT"
 
     - name: Run Release Tests
       id: run_release_tests
