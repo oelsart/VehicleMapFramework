@@ -40,9 +40,14 @@ public static class Patch_Pawn_JobTracker_StartJob
   }
 
   [PatchLevel(Level.Safe)]
-  public static void Prefix(Pawn_JobTracker __instance, Pawn ___pawn, int ___jobsGivenThisTick, Job newJob)
+  public static void Prefix(Pawn_JobTracker __instance, Pawn ___pawn, int ___jobsGivenThisTick, Job newJob,
+    ref VirtualTeleporter? __state)
   {
     JobAcrossMapsUtility.ImplyGlobalTarget(___pawn, newJob);
+    if (___pawn.DepartMap is not null && ___pawn.DepartMap != ___pawn.Map)
+    {
+      __state = new VirtualTeleporter(___pawn, ___pawn.DepartMap, ___pawn.DepartPosition ?? ___pawn.Position);
+    }
     
     if (___jobsGivenThisTick > 8 && newJob?.workGiverDef is { } workGiverDef)
     {
@@ -61,6 +66,9 @@ public static class Patch_Pawn_JobTracker_StartJob
         JobAcrossMapsUtility.DisabledCrossMapWorkGiverDefs.AddUnique(workGiverDef);
     }
   }
+  
+  [PatchLevel(Level.Safe)]
+  public static void Finalizer(in VirtualTeleporter? __state) => __state?.Dispose();
 }
 
 [HarmonyPatch(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.TryTakeOrderedJob))]

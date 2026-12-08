@@ -367,7 +367,7 @@ public static class Patch_Avatar_HandleLeftClickInt
     }
   }
 
-  public static void Finalizer(Pawn ___pawn, (VirtualTeleporter?, FocusVehicleScope?) __state)
+  public static void Finalizer((VirtualTeleporter?, FocusVehicleScope?) __state)
   {
     __state.Item1?.Dispose();
     __state.Item2?.Dispose();
