@@ -60,7 +60,7 @@ public static class ModCompat
   public static readonly bool CeleTech = IsModActive("TOT.CeleTech.MKIII");
   public static readonly bool PenTool = IsModActive("rabiosus.pentool");
   public static readonly bool PerspectiveShift = IsModActive("ferny.PerspectiveShift");
-  public static readonly bool PauseOtherSettlements = IsModActive("esvn.PauseOtherSettlementsSimulation");
+  public static readonly bool PauseOtherSettlements = IsModActive("esvn.PauseOtherSettlementsSimulation") || IsModActive("Kechna.PauseSettlementsFix");
   public static readonly bool AnimalCages = IsModActive("zal.animalcages");
   public static readonly bool AutoApparelPickup = IsModActive("Scorpio.AutoApparelPickup");
   public static readonly bool JustLeaveAlready = IsModActive("Timuttie.JustLeaveAlready.fork.mitasamodel");
