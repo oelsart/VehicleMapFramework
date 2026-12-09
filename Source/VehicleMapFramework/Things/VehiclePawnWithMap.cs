@@ -1422,7 +1422,11 @@ public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
 
   private void DirtyVehicleSpeedIfNeeded(Thing thing)
   {
-    statHandler.MarkStatDirty(VehicleStatDefOf.MoveSpeed);
+    if (thing.def.category is
+        ThingCategory.Ethereal or ThingCategory.Gas or ThingCategory.Mote or ThingCategory.Projectile)
+      return;
+    
+	  statHandler.MarkStatDirty(VehicleStatDefOf.MoveSpeed);
   }
 
   public void Resize()
