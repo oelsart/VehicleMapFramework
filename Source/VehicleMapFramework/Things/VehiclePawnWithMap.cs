@@ -422,6 +422,69 @@ public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
     if (Faction != Faction.OfPlayer && !DebugSettings.ShowDevGizmos)
       yield break;
 
+    yield return VehicleMapGizmo;
+
+    if (DebugSettings.ShowDevGizmos)
+    {
+      yield return new Command_FocusVehicleMap();
+      yield return new Command_Action
+      {
+        defaultLabel = "Flash CachedMapEdgeCells",
+        Order = 5001,
+        action = () =>
+        {
+          foreach (var c in CachedMapEdgeCells) interiorMap.debugDrawer.FlashCell(c);
+        }
+      };
+      yield return new Command_Action
+      {
+        defaultLabel = "Flash CachedWalkableMapEdgeCells",
+        Order = 5002,
+        action = () =>
+        {
+          foreach (var c in CachedWalkableMapEdgeCells.Keys) interiorMap.debugDrawer.FlashCell(c);
+        }
+      };
+      yield return new Command_Action
+      {
+        defaultLabel = "Flash CachedEnterPositions",
+        Order = 5003,
+        action = () =>
+        {
+          for (var i = 0; i < CachedMapEdgeCells.Count; i++)
+          {
+            if (!CachedWalkableMapEdgeCells.ContainsKey(CachedMapEdgeCells[i]))
+              continue;
+
+            var pos = GetCachedEnterPosition(i);
+            if (pos.IsValid) Map.debugDrawer.FlashCell(pos);
+          }
+        }
+      };
+      yield return new Command_Action
+      {
+        defaultLabel = "Flash ValidMapRect",
+        Order = 5004,
+        action = () =>
+        {
+          foreach (var c in ValidMapRect) interiorMap.debugDrawer.FlashCell(c);
+        }
+      };
+      if (this.VehicleDef.IsUniqueVehicle)
+      {
+        yield return new Command_Toggle
+        {
+          defaultLabel = "Debug draw: bridge cells",
+          Order = 5005,
+          isActive = () => CompMapExpander.debugDraw,
+          toggleAction = () => CompMapExpander.debugDraw = !CompMapExpander.debugDraw
+        };
+      }
+    }
+  }
+
+  private IEnumerable<Command> GetVehicleMapControls()
+  {
     yield return new Command_Action
     {
       action = () =>
@@ -486,70 +549,11 @@ public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
       defaultDesc = "VMF_AllowsGetOffDesc".Translate(),
       icon = iconAllowExit.Texture
     };
-    yield return VehicleMapGizmo;
-
-    if (DebugSettings.ShowDevGizmos)
-    {
-      yield return new Command_FocusVehicleMap();
-      yield return new Command_Action
-      {
-        defaultLabel = "Flash CachedMapEdgeCells",
-        Order = 5001,
-        action = () =>
-        {
-          foreach (var c in CachedMapEdgeCells) interiorMap.debugDrawer.FlashCell(c);
-        }
-      };
-      yield return new Command_Action
-      {
-        defaultLabel = "Flash CachedWalkableMapEdgeCells",
-        Order = 5002,
-        action = () =>
-        {
-          foreach (var c in CachedWalkableMapEdgeCells.Keys) interiorMap.debugDrawer.FlashCell(c);
-        }
-      };
-      yield return new Command_Action
-      {
-        defaultLabel = "Flash CachedEnterPositions",
-        Order = 5003,
-        action = () =>
-        {
-          for (var i = 0; i < CachedMapEdgeCells.Count; i++)
-          {
-            if (!CachedWalkableMapEdgeCells.ContainsKey(CachedMapEdgeCells[i]))
-              continue;
-            
-            var pos = GetCachedEnterPosition(i);
-            if (pos.IsValid) Map.debugDrawer.FlashCell(pos);
-          }
-        }
-      };
-      yield return new Command_Action
-      {
-        defaultLabel = "Flash ValidMapRect",
-        Order = 5004,
-        action = () =>
-        {
-          foreach (var c in ValidMapRect) interiorMap.debugDrawer.FlashCell(c);
-        }
-      };
-      if (this.VehicleDef.IsUniqueVehicle)
-      {
-        yield return new Command_Toggle
-        {
-          defaultLabel = "Debug draw: bridge cells",
-          Order = 5005,
-          isActive = () => CompMapExpander.debugDraw,
-          toggleAction = () => CompMapExpander.debugDraw = !CompMapExpander.debugDraw
-        };
-      }
-    }
   }
 
   private Command_SelectVehicleMap GetVehicleMapGizmo()
   {
-    return new Command_SelectVehicleMap(this)
+    return new Command_SelectVehicleMap(this, [.. GetVehicleMapControls()])
     {
       portrait = new VehiclePortrait(new VehiclePortrait.Config
       {
