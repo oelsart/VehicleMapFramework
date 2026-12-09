@@ -1282,6 +1282,52 @@ public static class Patch_VehicleCaravan_Notify_MemberDied_Predicate
     __result = __result || x is VehiclePawnWithMap vehicle && vehicle.VehicleMap.mapPawns.AnyPawnBlockingMapRemoval;
   }
 }
+[HarmonyPatchCategory(PatchCategories.VehicleFramework)]
+[HarmonyPatch(typeof(Dialog_StashVehicle), "AddItemsToTransferables")]
+[PatchLevel(Level.Safe)]
+public static class Patch_Dialog_StashVehicle_AddItemsToTransferables
+{
+  public static void Postfix(VehicleCaravan ___caravan, List<TransferableOneWay> ___transferables)
+  {
+    if (!VehicleMapFramework.Settings.includeMapThings) return;
+
+    foreach (var vehicle in ___caravan.VehiclesListForReading.OfType<VehiclePawnWithMap>())
+    {
+      foreach (var thing in vehicle.VehicleMap.listerThings.GetAllThings(t =>
+                 t.def.category == ThingCategory.Item || t is Pawn pawn && CaravanMapTransferUtility.CanTransferPawn(pawn, ___caravan)))
+      {
+        CaravanMapTransferUtility.AddToTransferables(thing, ___transferables);
+      }
+    }
+  }
+}
+
+[HarmonyPatchCategory(PatchCategories.VehicleFramework)]
+[HarmonyPatch(typeof(Dialog_StashVehicle), "TransferPawns")]
+[PatchLevel(Level.Safe)]
+public static class Patch_Dialog_StashVehicle_TransferPawns
+{
+  public static void Prefix(VehicleCaravan ___caravan, List<TransferableOneWay> ___transferables)
+  {
+    foreach (var transferable in ___transferables)
+    {
+      if (transferable.AnyThing is not Pawn || transferable.CountToTransfer <= 0) continue;
+      var selected = transferable.CountToTransfer;
+      var moved = 0;
+      foreach (var pawn in transferable.things.Take(selected).OfType<Pawn>().ToList())
+      {
+        if (!pawn.IsOnVehicleMapOf(out var vehicle) || !___caravan.VehiclesListForReading.Contains(vehicle)) continue;
+        ___caravan.AddPawn(pawn, true);
+        if (!___caravan.pawns.Contains(pawn)) continue;
+        if (!pawn.IsWorldPawn()) Find.WorldPawns.PassToWorld(pawn);
+        transferable.things.Remove(pawn);
+        moved++;
+      }
+      if (moved > 0) transferable.AdjustTo(selected - moved);
+    }
+    ___transferables.RemoveAll(t => !t.HasAnyThing);
+  }
+}
 
 [HarmonyPatchCategory(PatchCategories.VehicleFramework)]
 [HarmonyPatch("Vehicles.SectionDrawer", "RecacheVehicleFilter")]

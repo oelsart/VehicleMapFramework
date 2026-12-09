@@ -21,7 +21,7 @@ public static class Patch_CaravanInventoryUtility_AllInventoryItems
   public static void Postfix(Caravan caravan, List<Thing> __result)
   {
     if (!VehicleMapFramework.Settings.includeMapThings || caravan is not VehicleCaravan vehicleCaravan) return;
-    __result.AddRange(vehicleCaravan.Vehicles.OfType<VehiclePawnWithMap>()
+    __result.AddRange(vehicleCaravan.Vehicles.OfType<VehiclePawnWithMap>().Where(v => !v.Destroyed)
       .SelectMany(v => v.VehicleMap.listerThings
         .GetAllThings(t => t.def.category == ThingCategory.Item || t is Pawn { IsSlaveOfColony: true })));
   }
@@ -43,6 +43,35 @@ public static class Patch_CaravanInventoryUtility_GetOwnerOf
   }
 }
 
+[HarmonyPatch(typeof(CaravanInventoryUtility), nameof(CaravanInventoryUtility.MoveInventoryToSomeoneElse))]
+[PatchLevel(Level.Safe)]
+public static class Patch_CaravanInventoryUtility_MoveInventoryToSomeoneElse
+{
+  public static bool Prefix(Pawn itemOwner, Thing item, List<Pawn> candidates, List<Pawn> ignoreCandidates,
+    int numToMove)
+  {
+    if (item.def.category != ThingCategory.Item || !item.IsOnVehicleMapOf(out var vehicle) || itemOwner != vehicle)
+      return true;
+    if (numToMove <= 0 || numToMove > item.stackCount)
+      return false;
+
+    var recipient = CaravanInventoryUtility.FindPawnToMoveInventoryTo(item, candidates, ignoreCandidates, itemOwner);
+    if (recipient is null || recipient.inventory.innerContainer.GetCountCanAccept(item) < numToMove)
+      return false;
+
+    var map = item.Map;
+    var position = item.Position;
+    var moved = item.SplitOff(numToMove);
+    if (!recipient.inventory.innerContainer.TryAdd(moved))
+    {
+      VMF_Log.Error($"Could not add {moved} to {recipient}'s inventory.");
+      if (!GenPlace.TryPlaceThing(moved, position, map, ThingPlaceMode.Near))
+        VMF_Log.Error($"Could not return {moved} to its vehicle map.");
+    }
+    return false;
+  }
+}
+
 [HarmonyPatch(typeof(Caravan_BedsTracker), "GetUsableBeds")]
 [PatchLevel(Level.Cautious)]
 [HarmonyPriority(Priority.Low)]
@@ -55,29 +84,35 @@ public static class Patch_Caravan_BedsTracker_GetUsableBeds
   }
 }
 
-[HarmonyPatch(typeof(Dialog_SplitCaravan), "TrySplitCaravan")]
+[HarmonyPatch(typeof(Dialog_SplitCaravan), "AddPawnsToTransferables")]
 [PatchLevel(Level.Safe)]
-public static class Patch_Dialog_SplitCaravan_TrySplitCaravan
+public static class Patch_Dialog_SplitCaravan_AddPawnsToTransferables
 {
-  public static void Prefix(Caravan ___caravan, List<TransferableOneWay> ___transferables)
+  public static void Postfix(Caravan ___caravan, List<TransferableOneWay> ___transferables)
   {
-    for (var i = ___transferables.Count - 1; i >= 0; i--)
+    if (!VehicleMapFramework.Settings.includeMapThings || ___caravan is not VehicleCaravan caravan) return;
+    foreach (var vehicle in caravan.Vehicles.OfType<VehiclePawnWithMap>())
     {
-      var transferable = ___transferables[i];
-      if (transferable.CountToTransfer <= 0) continue;
-      var count = transferable.CountToTransfer;
-
-      foreach (var thing in transferable.things)
+      foreach (var pawn in vehicle.VehicleMap.mapPawns.AllPawnsSpawned)
       {
-        if (thing.IsOnVehicleMap)
-        {
-          var count2 = Math.Min(count, thing.stackCount);
-          count -= count2;
-          var thing2 = thing.SplitOff(count2);
-          ___caravan.AddPawnOrItem(thing2, false);
-        }
+        if (!pawn.IsSlaveOfColony && CaravanMapTransferUtility.CanTransferPawn(pawn, caravan))
+          CaravanMapTransferUtility.AddToTransferables(pawn, ___transferables);
       }
     }
+  }
+}
+
+[HarmonyPatch(typeof(Dialog_SplitCaravan), "AnyNonDownedColonistLeftInSourceCaravan")]
+[PatchLevel(Level.Safe)]
+public static class Patch_Dialog_SplitCaravan_AnyNonDownedColonistLeftInSourceCaravan
+{
+  public static bool Prefix(List<Pawn> pawnsToTransfer, List<TransferableOneWay> ___transferables, ref bool __result)
+  {
+    __result = ___transferables.Any(t => t.things.Any(thing =>
+      thing is Pawn pawn && CaravanUtility.IsOwner(pawn, Faction.OfPlayer) && !pawn.Downed &&
+      !pawnsToTransfer.Contains(pawn) &&
+      (!pawn.IsOnVehicleMapOf(out var vehicle) || !pawnsToTransfer.Contains(vehicle))));
+    return false;
   }
 }
 
