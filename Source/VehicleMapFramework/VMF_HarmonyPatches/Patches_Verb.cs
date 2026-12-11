@@ -8,6 +8,7 @@ using Verse.AI;
 
 namespace VehicleMapFramework.VMF_HarmonyPatches;
 
+[HarmonyAfter(GravshipRoofMountedTurrets.HarmonyId)]
 [HarmonyPatch(typeof(Verb), nameof(Verb.TryFindShootLineFromTo))]
 [PatchLevel(Level.Safe)]
 public static class Patch_Verb_TryFindShootLineFromTo

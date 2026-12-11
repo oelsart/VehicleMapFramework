@@ -88,6 +88,8 @@ internal static class PatchCategories
 
   public const string GiantImperialTurret = "VMF_Patches_GiantImperialTurret";
 
+  public const string GravshipRoofMountedTurrets = "VMF_Patches_GravshipRoofMountedTurrets";
+
   public const string Gunplay = "VMF_Patches_Gunplay";
 
   public const string HaulersDream = "VMF_Patches_HaulersDream";

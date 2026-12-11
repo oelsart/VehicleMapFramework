@@ -1007,4 +1007,14 @@ public static class ModCompat
   {
     public const string HarmonyId = "com.cheatereater.designationstooltip";
   }
+  
+  public class GravshipRoofMountedTurrets : CompatBase<GravshipRoofMountedTurrets>
+  {
+    public const string HarmonyId = "BTD.RoofTurrets";
+	  
+    static GravshipRoofMountedTurrets()
+    {
+      Initialize("btd.remix.gravshiproofmountedturrets", null);
+    }
+  }
 }

@@ -862,7 +862,7 @@ public static class VehicleMapUtility
     public CellRect MovedOccupiedRect()
     {
       var size = thing.def.size;
-      return GenAdj.OccupiedRect(thing.PositionOnBaseMap, thing.BaseRotation(), new IntVec2(Mathf.CeilToInt(size.x), Mathf.CeilToInt(size.z)));
+      return GenAdj.OccupiedRect(thing.PositionOnBaseMapSpawned, thing.BaseRotationSpawned(), new IntVec2(Mathf.CeilToInt(size.x), Mathf.CeilToInt(size.z)));
     }
   }
 
