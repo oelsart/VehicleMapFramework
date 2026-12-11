@@ -242,6 +242,7 @@ public static class Patch_LoadTransportersJobUtility_FindThingToLoad
 }
 
 [HarmonyPatch(typeof(HaulAIUtility), nameof(HaulAIUtility.FindFixedIngredientCount))]
+[PatchLevel(Level.Cautious)]
 public static class Patch_HaulAIUtility_FindFixedIngredientCount
 {
   public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
