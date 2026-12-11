@@ -92,11 +92,11 @@ public static class Patch_Building_EjectorBay_DynamicDrawPhaseAt
 
 [HarmonyPatchCategory(PatchCategories.ExosuitFramework)]
 [HarmonyPatch("Exosuit.Building_MaintenanceBay", "DynamicDrawPhaseAt")]
-[PatchLevel(Level.Safe)]
+[PatchLevel(Level.Cautious)]
 public static class Patch_Building_MaintenanceBay_DynamicDrawPhaseAt
 {
-  public static void Prefix(Building __instance, Pawn ___cachePawn)
+  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
-    ___cachePawn?.Rotation = __instance.BaseRotationVehicleDraw().Opposite;
+    return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Rotation, CachedMethodInfo.m_BaseRotationVehicleDraw);
   }
 }
