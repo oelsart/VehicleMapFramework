@@ -14,12 +14,12 @@ namespace VehicleMapFramework
     public static bool placingGravshipVehicle;
 
     private static readonly Func<IntVec3, Map, AcceptanceReport> IsValidCell =
-      (Func<IntVec3, Map, AcceptanceReport>)AccessTools.Method(typeof(Designator_MoveGravship), "IsValidCell")
-        .CreateDelegate(typeof(Func<IntVec3, Map, AcceptanceReport>));
+      AccessTools.Method(typeof(Designator_MoveGravship), "IsValidCell")
+        .CreateDelegate<Func<IntVec3, Map, AcceptanceReport>>();
 
     private static readonly Action<Def, Type, HashSet<ushort>> GiveShortHash =
-      (Action<Def, Type, HashSet<ushort>>)AccessTools.Method(typeof(ShortHashGiver), "GiveShortHash")
-        .CreateDelegate(typeof(Action<Def, Type, HashSet<ushort>>));
+      AccessTools.Method(typeof(ShortHashGiver), "GiveShortHash")
+        .CreateDelegate<Action<Def, Type, HashSet<ushort>>>();
 
     private static readonly Dictionary<Type, HashSet<ushort>> takenHashesPerDeftype =
       AccessTools.StaticFieldRefAccess<Dictionary<Type, HashSet<ushort>>>(typeof(ShortHashGiver),
@@ -27,15 +27,15 @@ namespace VehicleMapFramework
 
     private static readonly Func<WorldComponent_GravshipController, Building_GravEngine, Gravship>
       RemoveGravshipFromMap =
-        (Func<WorldComponent_GravshipController, Building_GravEngine, Gravship>)AccessTools
+        AccessTools
           .Method(typeof(WorldComponent_GravshipController), "RemoveGravshipFromMap")
-          .CreateDelegate(typeof(Func<WorldComponent_GravshipController, Building_GravEngine, Gravship>));
+          .CreateDelegate<Func<WorldComponent_GravshipController, Building_GravEngine, Gravship>>();
 
     public static readonly Func<WorldComponent_GravshipController, Gravship, IntVec3, Map, Building_GravEngine>
       PlaceGravship =
-        (Func<WorldComponent_GravshipController, Gravship, IntVec3, Map, Building_GravEngine>)AccessTools
+        AccessTools
           .Method(typeof(WorldComponent_GravshipController), "PlaceGravship")
-          .CreateDelegate(typeof(Func<WorldComponent_GravshipController, Gravship, IntVec3, Map, Building_GravEngine>));
+          .CreateDelegate<Func<WorldComponent_GravshipController, Gravship, IntVec3, Map, Building_GravEngine>>();
 
     public static bool GravshipProcessInProgress => GravshipUtility.generatingGravship ||
                                                     GravshipPlacementUtility.placingGravship || placingGravshipVehicle;
@@ -117,13 +117,15 @@ namespace VehicleMapFramework
           .Where(r => !r.ExposedToSpace && r.AnyPassable)
           .Select(r => (r.Cells.FirstOrDefault().ToBaseMapCoord(vehicle), r.Temperature, r.Vacuum)).ToList();
 
+        var component = Find.World.GetComponent<WorldComponent_GravshipController>();
         //MultiFloorsのパッチを発火させるためGenerateGravshipのほぼWrapであるRemoveGravshipFromMapをコール
-        var gravship = RemoveGravshipFromMap(null, engine);
+        var gravship = RemoveGravshipFromMap(component, engine);
         gravship.Rotation = rot;
         var root = gravship.originalPosition.ToBaseMapCoord(vehicle);
 
         //先にPlaceしないとvehicleがDestroyした瞬間にマップが閉じてしまう可能性がある
-        PlaceGravship(null, gravship, root, map);
+        
+        PlaceGravship(component, gravship, root, map);
         //通常はGravshipに潰されてDestroyしているはず
         if (!vehicle.Destroyed)
         {
@@ -262,7 +264,7 @@ namespace VehicleMapFramework
 
         if (spawnedVehicle is null)
         {
-          PlaceGravship(null, gravship, gravship.originalPosition, map);
+          PlaceGravship(Find.World.GetComponent<WorldComponent_GravshipController>(), gravship, gravship.originalPosition, map);
         }
 
         gravship.Rotation = rotCounter;
@@ -277,8 +279,8 @@ namespace VehicleMapFramework
         });
         FrameDelay.DelayOne(static state =>
         {
-          PlaceGravship(null, state.gravship, state.minOffset.RotatedBy(state.rotCounter) + IntVec3.NorthEast,
-            state.vehiclePawn.VehicleMap);
+          PlaceGravship(Find.World.GetComponent<WorldComponent_GravshipController>(), state.gravship,
+	          state.minOffset.RotatedBy(state.rotCounter) + IntVec3.NorthEast, state.vehiclePawn.VehicleMap);
           FrameDelay.DelayOne(static vehiclePawn =>
           {
             var compFueledTravel = vehiclePawn.CompFueledTravel;
@@ -363,7 +365,6 @@ namespace VehicleMapFramework
 
       var wheelsRect2 = wheelsRect;
       wheelsRect2.ClipInsideRect(bounds);
-      // ReSharper disable once InvertIf
       if (wheels.Count < 3 || (float)wheelsRect2.Area / bounds.Area < 0.5f)
       {
         wheelsRect2.Do(c => engine.Map.debugDrawer.FlashCell(c, 0.25f, null, 5));
