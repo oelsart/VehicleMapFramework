@@ -2,6 +2,7 @@
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
+using JetBrains.Annotations;
 using RimWorld;
 using RimWorld.Planet;
 using UnityEngine;
@@ -49,7 +50,7 @@ public static class Patch_Pawn_JobTracker_StartJob
       __state = new VirtualTeleporter(___pawn, ___pawn.DepartMap, ___pawn.DepartPosition ?? ___pawn.Position);
     }
     
-    if (___jobsGivenThisTick > 8 && newJob?.workGiverDef is { } workGiverDef)
+    if (___jobsGivenThisTick > 8 && newJob?.workGiverDef is { } workGiverDef && CrossMapContext(___pawn.Map, newJob))
     {
       var message = "A \"10 jobs in one tick\" error is about to occur. ";
       message += VehicleMapFramework.Settings.crossMapJobProtect
@@ -64,6 +65,19 @@ public static class Patch_Pawn_JobTracker_StartJob
 
       if (VehicleMapFramework.Settings.crossMapJobProtect)
         JobAcrossMapsUtility.DisabledCrossMapWorkGiverDefs.AddUnique(workGiverDef);
+    }
+    return;
+      
+    static bool CrossMapContext(Map pawnMap, [NotNull] Job job)
+    {
+      return job.globalTarget.Map is { } targetMap && targetMap != pawnMap ||
+             job.targetA.Thing?.MapHeld is { } targetThingMap && targetThingMap != pawnMap ||
+             job.targetB.Thing?.MapHeld is { } targetThingMap2 && targetThingMap2 != pawnMap ||
+             job.targetC.Thing?.MapHeld is { } targetThingMap3 && targetThingMap3 != pawnMap ||
+             job.targetQueueA?.Any(t =>
+               t.Thing?.MapHeld is { } targetThingMap4 && targetThingMap4 != pawnMap) is true ||
+             job.targetQueueB?.Any(t =>
+               t.Thing?.MapHeld is { } targetThingMap5 && targetThingMap5 != pawnMap) is true;
     }
   }
   
