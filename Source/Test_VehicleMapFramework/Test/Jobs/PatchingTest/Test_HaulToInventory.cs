@@ -15,11 +15,11 @@ internal class Test_HaulToInventory(VehicleGroup group) : Test_HaulGeneral(group
 
   protected override bool DisablePUAH => false;
 
-  [LoadIfModsActive("Mehni.PickUpAndHaul")]
+  [LoadIfModsActive("Mehni.PickUpAndHaul", "Memegoddess.PickUpAndHaul")]
   [TestCategory("PickUpAndHaul")]
   private new class BeforePatching(Test_HaulToInventory parent) : Test_HaulGeneral.BeforePatching(parent);
   
-  [LoadIfModsActive("Mehni.PickUpAndHaul")]
+  [LoadIfModsActive("Mehni.PickUpAndHaul", "Memegoddess.PickUpAndHaul")]
   [TestCategory("PickUpAndHaul")]
   private new class AfterPatching(Test_HaulToInventory parent) : Test_HaulGeneral.AfterPatching(parent);
 }

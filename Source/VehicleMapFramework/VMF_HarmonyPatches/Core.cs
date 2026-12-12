@@ -59,7 +59,14 @@ public static class VMF_Harmony
                                       attr.Available).ToList();
             }
 
-            return [.. group];
+            return
+            [
+              .. group.Where(t => t.GetDeclaredMethods()
+	                                  .FirstOrDefault(m =>
+                                      m.Name == "Prepare" ||
+                                      m.GetCustomAttribute<HarmonyPrepare>() is not null) is not { } prepare ||
+                                  prepare.Invoke(null, []) is true)
+            ];
           });
       }
       
@@ -165,7 +172,6 @@ public static class VMF_Harmony
   {
     if (CurrentPatchLevel < patchLevel)
     {
-      Log.Message("DynamicPatchQueued");
       LongEventHandler.QueueLongEvent(() =>
       {
         DynamicPatchAllNow(patchLevel);
@@ -173,7 +179,6 @@ public static class VMF_Harmony
     }
     else if (VehicleMapFramework.Settings.dynamicUnpatchEnabled && CurrentPatchLevel != patchLevel)
     {
-      Log.Message("DynamicUnpatchQueued");
       LongEventHandler.QueueLongEvent(() =>
       {
         DynamicPatchAllNow(patchLevel);

@@ -11,7 +11,7 @@ internal class Patches_PUAH
 {
   static Patches_PUAH()
   {
-    if (PickUpAndHaul)
+    if (PickUpAndHaul || PickUpAndHaulContinued)
     {
       VMF_Harmony.PatchCategory(PatchCategories.PickUpAndHaul);
     }
@@ -23,6 +23,8 @@ internal class Patches_PUAH
 [PatchLevel(Level.Sensitive)]
 public static class Patch_WorkGiver_HaulToInventory_PotentialWorkThingsGlobal
 {
+  private static bool Prepare() => !PickUpAndHaulContinued;
+  
   public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
     var codes = PatchHelper.CreateCodeMatcherFast(instructions);
@@ -36,7 +38,7 @@ public static class Patch_WorkGiver_HaulToInventory_PotentialWorkThingsGlobal
 
   public static IntVec3 ToBaseMapCoord(IntVec3 c, Pawn pawn)
   {
-    return c.ToBaseMapCoord(pawn.DepartMap ?? pawn.Map);
+    return c.ToBaseMapCoord(pawn.DepartMapOrMap);
   }
 }
 
@@ -45,6 +47,34 @@ public static class Patch_WorkGiver_HaulToInventory_PotentialWorkThingsGlobal
 [PatchLevel(Level.Cautious)]
 public static class Patch_ThingPositionComparer_Compare
 {
+	private static bool Prepare() => !PickUpAndHaulContinued;
+	
+  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+  {
+    return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Position, CachedMethodInfo.m_PositionOnBaseMap);
+  }
+}
+
+[HarmonyPatchCategory(PatchCategories.PickUpAndHaul)]
+[HarmonyPatch("PickUpAndHaul.WorkGiver_HaulToInventory", "SortedHaulables")]
+[PatchLevel(Level.Cautious)]
+public static class Patch_WorkGiver_HaulToInventory_SortedHaulables
+{
+  private static bool Prepare() => PickUpAndHaulContinued;
+  
+  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+  {
+    return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Position, CachedMethodInfo.m_PositionOnBaseMap);
+  }
+}
+
+[HarmonyPatchCategory(PatchCategories.PickUpAndHaul)]
+[HarmonyPatch("PickUpAndHaul.WorkGiver_HaulToInventory+ReverseThingPositionComparer", "Compare")]
+[PatchLevel(Level.Cautious)]
+public static class Patch_ReverseThingPositionComparer_Compare
+{
+	private static bool Prepare() => PickUpAndHaulContinued;
+	
   public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
     return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Position, CachedMethodInfo.m_PositionOnBaseMap);
@@ -59,17 +89,6 @@ public static class Patch_WorkGiver_HaulToInventory_JobOnThing
   public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
   {
     var codes = PatchHelper.CreateCodeMatcherFast(instructions, generator);
-
-    ////pawn.Map -> thing.MapHeld ?? pawn.Map
-    //codes.MatchStartForward(CodeMatch.Calls(CachedMethodInfo.g_Thing_Map));
-    //codes.CreateLabelWithOffsets(1, out var label);
-    //codes.MatchStartBackwards(new CodeMatch(OpCodes.Ldloc_0));
-    //codes.Insert(
-    //    CodeInstruction.LoadArgument(1),
-    //    new CodeInstruction(OpCodes.Callvirt, CachedMethodInfo.g_Thing_MapHeld),
-    //    new CodeInstruction(OpCodes.Dup),
-    //    new CodeInstruction(OpCodes.Brtrue_S, label),
-    //    new CodeInstruction(OpCodes.Pop));
 
     //HaulToHopperJob(thing, intVec, map) -> HaulToHopperJob(thing, intVec, TargetMapManager.TargetMapOrMap(map, pawn))
     var m_TargetMapOrMap = ((Delegate)TargetMapUtility.TargetMapOrMap).Method;
@@ -91,7 +110,7 @@ public static class Patch_WorkGiver_HaulToInventory_JobOnThing
     codes.MatchStartForward(CodeMatch.Calls(g_Position));
     codes.InsertAfter(
       CodeInstruction.LoadArgument(1),
-      new CodeInstruction(OpCodes.Call, CachedMethodInfo.m_PawnTargetMapOrMap),
+      new CodeInstruction(OpCodes.Call, CachedMethodInfo.m_TargetMapOrMap),
       ((Func<IntVec3, Map, IntVec3>)VehicleMapUtility.ToBaseMapCoord).Method.CallInstruction);
     var num = 0;
     return codes.Instructions().Manipulator(c => c.Calls(CachedMethodInfo.g_Thing_Position),
@@ -111,7 +130,7 @@ public static class Patch_WorkGiver_HaulToInventory_JobOnThing
   public static void Prefix(Pawn pawn, Thing thing, ref Map __state)
   {
     var thingMap = thing.MapHeld;
-    var pawnMap = pawn.MapHeld;
+    var pawnMap = pawn.Map;
     if (thingMap is not null && thingMap != pawnMap)
     {
       __state = pawnMap;
@@ -154,7 +173,7 @@ public static class Patch_WorkGiver_HaulToInventory_AllocateThingAtCell
   [PatchLevel(Level.Cautious)]
   public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
-    return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_PawnTargetMapOrMap);
+    return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_TargetMapOrMap);
   }
 }
 

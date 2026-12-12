@@ -5,7 +5,7 @@ using Verse;
 
 namespace VehicleMapFramework.Test;
 
-[LoadIfModsActive("Mehni.PickUpAndHaul")]
+[LoadIfModsActive("Mehni.PickUpAndHaul", "Memegoddess.PickUpAndHaul")]
 [TestCategory("PickUpAndHaul")]
 internal class Test_HaulToInventoryCrossMap(VehicleGroup group) : Test_HaulGeneralCrossMap(group)
 {

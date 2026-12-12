@@ -50,6 +50,7 @@ public static class ModCompat
   public static readonly bool WVCWorkModes = IsModActive("wvc.sergkart.biotech.MoreMechanoidsWorkModes");
   public static readonly bool YayosCombat3 = IsModActive("Mlie.YayosCombat3");
   public static readonly bool PickUpAndHaul = IsModActive("Mehni.PickUpAndHaul");
+  public static readonly bool PickUpAndHaulContinued = IsModActive("Memegoddess.PickUpAndHaul");
   public static readonly bool TextTool = IsModActive("ferny.TextTool");
   public static readonly bool TraderShips = IsModActive("automatic.traderships");
   public static readonly bool UFHeavyIndustries = IsModActive("KindSeal.LOL");
@@ -178,7 +179,6 @@ public static class ModCompat
   {
     public const string HarmonyId = "SmashPhil.VehicleFramework";
 
-    public static readonly Dictionary<(VehicleDef, Rot4), Texture2D> CachedVehicleTextures;
     public static readonly AccessTools.FieldRef<CompFueledTravel, CompPower> connectedPower;
     public static readonly AccessTools.StructFieldRef<MapGridOwners.PathConfig, VehicleDef> vehicleDef;
 
@@ -186,10 +186,9 @@ public static class ModCompat
     {
       if (!UnitTestDetector.IsTestingContext)
       {
-        CachedVehicleTextures = AccessTools.StaticFieldRefAccess<Dictionary<(VehicleDef, Rot4), Texture2D>>(typeof(VehicleTex), nameof(CachedVehicleTextures));
         connectedPower = AccessTools.FieldRefAccess<CompFueledTravel, CompPower>(nameof(connectedPower));
         vehicleDef = AccessTools.StructFieldRefAccess<MapGridOwners.PathConfig, VehicleDef>(nameof(vehicleDef));
-        if (AnyNull(CachedVehicleTextures, connectedPower))
+        if (AnyNull(connectedPower, vehicleDef))
         {
           LogIncompat("Vehicle Framework");
         }
