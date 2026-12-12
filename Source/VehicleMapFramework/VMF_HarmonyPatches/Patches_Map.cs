@@ -9,7 +9,6 @@ using UnityEngine;
 using Verse;
 using Verse.AI;
 using Verse.AI.Group;
-using Verse.Sound;
 
 namespace VehicleMapFramework.VMF_HarmonyPatches;
 

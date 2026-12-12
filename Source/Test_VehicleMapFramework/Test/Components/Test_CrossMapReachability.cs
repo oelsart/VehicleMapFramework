@@ -25,7 +25,7 @@ internal sealed class Test_CrossMapReachability(
   [UsedImplicitly]
   public static IEnumerable TraverseParmsSource()
   {
-    foreach (var mode in Enum.GetValues(typeof(TraverseMode)).OfType<TraverseMode>())
+    foreach (var mode in Enum.GetValues<TraverseMode>())
     {
       var forMode = TraverseParms.For(mode);
 
@@ -184,7 +184,7 @@ internal sealed class Test_CrossMapReachability(
       using var areaScope = new AllowedAreaScope(pawn2, Crawlers[0]);
       var resultWithAllowedArea = CrossMapReachabilityUtility.CanReach(vehicleMap, vehicleMap.Center, dest, PathEndMode.OnCell,
         traverseParms.Value, Map, out _, out _, out _);
-      if (traverseParms.Name.ToLower().Contains("ability"))
+      if (traverseParms.Name.Contains("ability", StringComparison.CurrentCultureIgnoreCase))
         Expect.IsTrue(resultWithAllowedArea);
       else
         Expect.IsTrue(VehicleMapFramework.Settings.treatAsPlayerHome != resultWithAllowedArea,
