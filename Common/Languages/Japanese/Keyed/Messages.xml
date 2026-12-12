@@ -34,5 +34,7 @@
 	<VMF_AreaDeselect>このマップはエリア {0} を持ちません.</VMF_AreaDeselect>
   
   <VMF_BeginToSink>{0} は沈み始めています.</VMF_BeginToSink>
+
+  <VMF_BecomeImmobile>{0} は拡張により動けなくなりました.</VMF_BecomeImmobile>
 	
 </LanguageData>

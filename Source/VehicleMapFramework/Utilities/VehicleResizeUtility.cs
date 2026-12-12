@@ -1,4 +1,5 @@
-﻿using RimWorld.Planet;
+﻿using RimWorld;
+using RimWorld.Planet;
 using UnityEngine;
 using Vehicles;
 using Verse;
@@ -90,7 +91,18 @@ public static class VehicleResizeUtility
           formationComp.CenteredDrawPositions();
         }
 
-        FrameDelay.DelayOne(_vehicle => { _vehicle.VehicleMapGizmo.portrait.MarkDirty(); }, vehicle);
+        if (newSize.Area > prevSize.Area)
+        {
+          foreach (var cell in vehicle.VehicleRect())
+          {
+            if (!vehicle.CanTraverseTerrainAt(cell))
+            {
+              Messages.Message("VMF_BecomeImmobile".Translate(vehicle), MessageTypeDefOf.NegativeEvent, false);
+              break;
+            }
+          }
+        }
+        FrameDelay.DelayOne(_vehicle => _vehicle.VehicleMapGizmo.portrait.MarkDirty(), vehicle);
       }
     }
     catch (Exception ex)
