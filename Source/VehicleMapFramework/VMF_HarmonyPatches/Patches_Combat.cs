@@ -60,34 +60,15 @@ public static class Patch_PawnLeaner_LeanOffset
   }
 }
 
-[HarmonyPatch(typeof(Projectile), nameof(Projectile.Launch), typeof(Thing), typeof(Vector3), typeof(LocalTargetInfo), typeof(LocalTargetInfo), typeof(ProjectileHitFlags), typeof(bool), typeof(Thing), typeof(ThingDef))]
+[HarmonyPatch(typeof(Projectile), nameof(Projectile.Launch),
+  typeof(Thing), typeof(Vector3), typeof(LocalTargetInfo), typeof(LocalTargetInfo),
+  typeof(ProjectileHitFlags), typeof(bool), typeof(Thing), typeof(ThingDef))]
 [PatchLevel(Level.Cautious)]
 public static class Patch_Projectile_Launch
 {
   public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
-    return PatchHelper.CreateCodeMatcherFast(instructions)
-      .MatchStartForward(CodeMatch.Calls(CachedMethodInfo.g_LocalTargetInfo_Cell))
-      .InsertAndAdvance(
-        CodeInstruction.LoadArgument(1),
-        CodeInstruction.LoadArgument(7))
-      .SetInstruction(((Delegate)TargetCell).Method.CallInstruction)
-      .InstructionEnumeration();
-  }
-
-  // ManTurretJobのpawnのターゲットマップではなくタレット自体のターゲットマップでベースマップ座標を取得する
-  private static IntVec3 TargetCell(ref LocalTargetInfo targ, Thing launcher, Thing equipment)
-  {
-    if (launcher.IsOnNonFocusedVehicleMapOf(out var vehicle) && !vehicle.Spawned)
-      return targ.Cell;
-
-    var thing = launcher;
-    if (equipment is not null && equipment.TryGetComp<CompMannable>(out var comp) && comp.ManningPawn == launcher)
-    {
-      thing = equipment;
-    }
-
-    return targ.TargetCellOnBaseMap(thing);
+    return instructions.MethodReplacer(CachedMethodInfo.g_LocalTargetInfo_Cell, CachedMethodInfo.m_CellOnBaseMapSpawned);
   }
 }
 
