@@ -14,6 +14,8 @@ permissions:
 jobs:
   build_and_test:
     runs-on: ubuntu-latest
+    outputs:
+      changelog: ${{ steps.changelog.outputs.body }}
     env:
       Workshop_IDs_File: Source/Test_NUnit/WorkshopIds.yml
       VEHICLE_FRAMEWORK_WORKSHOP_ID: 3522907382
@@ -32,6 +34,12 @@ jobs:
         ref: develop
         path: Vehicle-Framework
         submodules: true
+
+    - name: Generate translated changelog
+      id: changelog
+      env:
+        DEEPL_AUTH_KEY: ${{ secrets.DEEPL_AUTH_KEY }}
+      run: bash "$GITHUB_WORKSPACE/.github/scripts/generate-changelog.sh" --channel dev
 
     - name: Install .NET
       uses: actions/setup-dotnet@v6
@@ -202,7 +210,7 @@ jobs:
         path: VehicleMapFrameworkDev
         appId: 294100
         publishedFileId: 3528683767
-        changeNote: ${{ github.ref_name }}
+        changeNote: ${{ needs.build_and_test.outputs.changelog }}
 
     - name: Discord Notification
       uses: sarisia/actions-status-discord@v1
