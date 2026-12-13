@@ -63,7 +63,7 @@ done < <(git tag --list "$channel_pattern")
 
 if [[ -n "$baseline" ]]; then
   history_range="$baseline..$head"
-  heading="## Changelog since $baseline"
+  heading="$head"
 else
   history_range="$head"
   heading="## Changelog from repository history"
@@ -227,7 +227,7 @@ body="$heading"
 has_user_facing_changes=false
 for category in "${categories[@]}"; do
   if [[ -n "${grouped[$category]}" ]]; then
-    body+=$'\n\n'"### $category:""${grouped[$category]}"
+    body+=$'\n\n'"$category:""${grouped[$category]}"
     has_user_facing_changes=true
   fi
 done
