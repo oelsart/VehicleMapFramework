@@ -35,6 +35,8 @@ done
 categories=(Fixed Added Changed Removed Improved Other)
 ignored_prefixes=" build chore ci doc docs refactor style test tests "
 prefix_pattern='^([A-Za-z][A-Za-z -]{0,20}):[[:space:]]*'
+issue_reference='([a-z0-9_.-]+/[a-z0-9_.-]+)?#[0-9]+'
+issue_only_pattern="^[[:space:]]*(close|closes|closed|fix|fixes|fixed|resolve|resolves|resolved)[[:space:]]*:?[[:space:]]+${issue_reference}([[:space:]]*(,|and)[[:space:]]*${issue_reference})*[[:space:]]*[.!]?[[:space:]]*$"
 channel_pattern="v[0-9]*"
 if [[ "$channel" == "dev" ]]; then
   channel_pattern="dev-v*"
@@ -63,10 +65,14 @@ done < <(git tag --list "$channel_pattern")
 
 if [[ -n "$baseline" ]]; then
   history_range="$baseline..$head"
-  heading="$head"
 else
   history_range="$head"
-  heading="## Changelog from repository history"
+fi
+
+if [[ "$current_ref" == $channel_pattern ]] && [[ "$(git rev-parse --verify --quiet "refs/tags/$current_ref^{commit}")" == "$head" ]]; then
+  heading="$current_ref"
+else
+  heading="## Changelog"
 fi
 
 declare -a entry_categories=()
@@ -76,6 +82,7 @@ commits="$(git log --reverse --no-merges --format='%H%x1f%s' "$history_range")"
 if [[ -n "$commits" ]]; then
   while IFS=$'\x1f' read -r commit_hash subject; do
     [[ -n "$subject" ]] || continue
+    [[ "${subject,,}" =~ $issue_only_pattern ]] && continue
     category=""
     text="$subject"
     if [[ "$subject" =~ $prefix_pattern ]]; then
