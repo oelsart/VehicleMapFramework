@@ -4,6 +4,7 @@ using UnityEngine;
 using Vehicles;
 using Verse;
 using SmashTools;
+using Vehicles.World;
 
 namespace VehicleMapFramework;
 
@@ -51,6 +52,7 @@ public static class VehicleResizeUtility
 
         if (vehicle.Spawned)
         {
+          vehicleDef.EnsureMapInitialized(vehicle.Map);
           var pos = vehicle.Position;
           if (reposition)
             Reposition(ref pos, vehicle, prevOffset - offset);
@@ -91,7 +93,7 @@ public static class VehicleResizeUtility
           formationComp.CenteredDrawPositions();
         }
 
-        if (newSize.Area > prevSize.Area)
+        if (vehicle.Spawned && newSize.Area > prevSize.Area)
         {
           foreach (var cell in vehicle.VehicleRect())
           {
@@ -102,7 +104,7 @@ public static class VehicleResizeUtility
             }
           }
         }
-        FrameDelay.DelayOne(_vehicle => _vehicle.VehicleMapGizmo.portrait.MarkDirty(), vehicle);
+        FrameDelay.DelayOne(_vehicle => _vehicle.VehicleMapGizmo?.portrait?.MarkDirty(), vehicle);
       }
     }
     catch (Exception ex)

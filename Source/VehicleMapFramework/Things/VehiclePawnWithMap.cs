@@ -571,7 +571,7 @@ public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
         Current.Game.CurrentMap = interiorMap;
       },
       isActive = () => Find.CurrentMap != interiorMap || !Spawned,
-      defaultLabel = interiorMap.Parent.LabelCap,
+      defaultLabel = interiorMap?.Parent.LabelCap,
       miniIcon = iconEye.Texture,
       miniIconSize = 28f
     };

@@ -93,7 +93,6 @@ public static class VehicleCaravanIncidentUtility
     vehicles.SortBy(v => v.CompNpcVehicleMap?.Props.pawnCountWeight ?? 0f);
     var pawnCounts = PawnAllocation();
     var index = 0;
-    var mapping = map.GetCachedMapComponent<VehiclePathingSystem>();
     for (var i = 0; i < vehicles.Count; i++)
     {
       var vehicle = vehicles[i];
@@ -186,9 +185,7 @@ public static class VehicleCaravanIncidentUtility
     {
       var rot = edge ?? Rot4.Random;
       vehicle.Rotation = rot;
-      var pathData = mapping[vehicle.VehicleDef];
-      if (!pathData.VehiclePathGrid.Enabled) pathData.VehiclePathGrid.RecalculateAllPerceivedPathCosts();
-      if (!pathData.VehicleRegionAndRoomUpdater.Enabled) pathData.VehicleRegionAndRoomUpdater.Init();
+      vehicle.VehicleDef.EnsureMapInitialized(map);
       
       if (!TryFindNearEdgeCell(map, vehicle.VehicleDef, rot, out var cell))
       {
