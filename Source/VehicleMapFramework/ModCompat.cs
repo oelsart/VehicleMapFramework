@@ -159,7 +159,7 @@ public static class ModCompat
         }
         finally
         {
-          if (AnyNull(AccessTools.GetDeclaredProperties(typeof(T)).Select(f => f.GetValue(null))))
+          if (AnyNull(AccessTools.GetDeclaredFields(typeof(T)).Select(f => f.GetValue(null))))
           {
             LogIncompat(typeof(T).Name);
             Active = false;
@@ -622,8 +622,8 @@ public static class ModCompat
     public static GetBandRect TryBandRectOf;
     public static FastInvokeHandler TryResolveVisibleBelow;
     private static Type SectionLayer_ABBelowV2;
-    public static TerrainDef AB_OpenAir;
-    public static TerrainDef AB_RoofSurface;
+    public static Lazy<TerrainDef> AB_OpenAir;
+    public static Lazy<TerrainDef> AB_RoofSurface;
     
     static AsAboveSoBelow()
     {
@@ -652,8 +652,8 @@ public static class ModCompat
         TryResolveVisibleBelow = MethodInvoker.GetHandler(AccessTools.Method("AsAboveSoBelow.ABBands:TryResolveVisibleBelow"));
         SectionLayer_ABBelowV2 = GenTypes.GetTypeInAnyAssembly("AsAboveSoBelow.SectionLayer_ABBelowV2", "AsAboveSoBelow");
         VehicleSectionLayerManager.OrientedSectionLayerTypes.Add(SectionLayer_ABBelowV2);
-        AB_OpenAir = DefDatabase<TerrainDef>.GetNamed("AB_OpenAir");
-        AB_RoofSurface = DefDatabase<TerrainDef>.GetNamed("AB_RoofSurface");
+        AB_OpenAir = new Lazy<TerrainDef>(() => DefDatabase<TerrainDef>.GetNamed("AB_OpenAir"));
+        AB_RoofSurface = new Lazy<TerrainDef>(() => DefDatabase<TerrainDef>.GetNamed("AB_RoofSurface"));
       });
     }
 

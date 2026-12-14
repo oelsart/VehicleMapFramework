@@ -153,7 +153,7 @@ public class CompMapExpander : ThingComp
               for (var i = 1; i <= AsAboveSoBelow.UpperLevels(); i++)
               {
                 var c2 = AsAboveSoBelow.Translate(mapComp, c, i);
-                var terrain = prev.Roofed(map) ? AsAboveSoBelow.AB_RoofSurface : AsAboveSoBelow.AB_OpenAir;
+                var terrain = prev.Roofed(map) ? AsAboveSoBelow.AB_RoofSurface.Value : AsAboveSoBelow.AB_OpenAir.Value;
                 map.terrainGrid.SetTerrain(c2, terrain);
                 prev = c2;
               }
