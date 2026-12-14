@@ -487,6 +487,8 @@ internal abstract class WorkGiverTestBase(VehicleGroup group)
       stringBuilder.AppendLine($"  WorkGiver: {workGiver?.def.defName}");
       stringBuilder.AppendLine($"  PawnCanUse: {pawnCanUse}");
       stringBuilder.AppendLine($"  ThingsCount: {things?.Count ?? 0}");
+      if (things is { Count: > 0 })
+        stringBuilder.AppendLine($"  Things: {string.Join(", ", things.Select(thing => thing.ToStringSafe()))}");
       stringBuilder.AppendLine($"  Thing: {thing}");
       stringBuilder.AppendLine($"  CellsCount: {cells?.Count ?? 0}");
       stringBuilder.AppendLine($"  Cell: {cell}");

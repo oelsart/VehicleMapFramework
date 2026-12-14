@@ -10,7 +10,7 @@ namespace VehicleMapFramework.Test.JobGivers;
 [TestFixture(TestType.Playing)]
 internal sealed class Test_Meditate : IGenericTest
 {
-  public VehicleGroup Group { get; set; }
+  public MapVehicleGroup Group { get; set; }
 
   private IGenericTest This => this;
 

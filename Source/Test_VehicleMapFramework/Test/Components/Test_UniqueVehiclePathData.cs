@@ -17,10 +17,11 @@ internal sealed class Test_UniqueVehiclePathData
   private void EnemyResizeBeforeDeferredEdgeSpawnInitializesRegions()
   {
     using var testMap = new TestMap(lazy: true);
-    using var unique = new MockUniqueMapVehicle(new VehicleGroup.MockSettings());
-    using var group = CreateBasicMapVehicleGroup(new VehicleGroup.MockSettings{ vehicleDef = unique.def });
+    using var unique = new MockUniqueMapVehicle(new MapVehicleGroup.MockSettings { disableThread = false });
+    using var group = CreateBasicMapVehicleGroup(new MapVehicleGroup.MockSettings
+      { vehicleDef = unique.def, disableThread = false });
     var map = testMap.Map;
-    var vehicle = (VehiclePawnWithMap)group.vehicle;
+    var vehicle = group.vehicle;
     var def = vehicle.VehicleDef;
     var pathing = map.GetCachedMapComponent<VehiclePathingSystem>();
     Assert.AreEqual(def, pathing.GridOwners.GetOwner(def));
@@ -74,7 +75,7 @@ internal sealed class Test_UniqueVehiclePathData
   {
     using var unique = new MockUniqueMapVehicle(new VehicleGroup.MockSettings());
     using var group = CreateBasicMapVehicleGroup(new VehicleGroup.MockSettings{ vehicleDef = unique.def });
-    var vehicle = (VehiclePawnWithMap)group.vehicle;
+    var vehicle = group.vehicle;
     _ = vehicle.VehicleMap;
     var def = vehicle.VehicleDef;
     var previousSize = def.size;
@@ -92,9 +93,10 @@ internal sealed class Test_UniqueVehiclePathData
   private void GrowingSpawnedVehicleCanRespawnAndSearch()
   {
     using var testMap = new TestMap(lazy: true);
-    using var unique = new MockUniqueMapVehicle(new VehicleGroup.MockSettings());
-    using var group = CreateBasicMapVehicleGroup(new VehicleGroup.MockSettings{ vehicleDef = unique.def });
-    var vehicle = (VehiclePawnWithMap)group.vehicle;
+    using var unique = new MockUniqueMapVehicle(new MapVehicleGroup.MockSettings { disableThread = false });
+    using var group = CreateBasicMapVehicleGroup(new MapVehicleGroup.MockSettings
+      { vehicleDef = unique.def, disableThread = false });
+    var vehicle = group.vehicle;
     var def = vehicle.VehicleDef;
     var previousSize = def.size;
     var props = vehicle.VehicleMapProps;

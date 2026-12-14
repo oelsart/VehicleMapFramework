@@ -32,7 +32,7 @@ internal sealed class Test_CrossMapReachabilityVehicle
 
   private ThreadDisabler threadDisabler;
   private VehicleGroup group;
-  private readonly VehicleGroup[] mapGroups = new VehicleGroup[2];
+  private readonly MapVehicleGroup[] mapGroups = new MapVehicleGroup[2];
 
   private static Map Map => Find.CurrentMap;
 

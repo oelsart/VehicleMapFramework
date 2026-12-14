@@ -8,16 +8,16 @@ namespace VehicleMapFramework.Test;
 [TestFixture(TestType.Playing)]
 internal sealed class Test_CrossMapMapPawnsCache : IGenericTest
 {
-  public VehicleGroup Group { get; set; }
+  public MapVehicleGroup Group { get; set; }
 
   private IGenericTest Test => this;
   
   [OneTimeSetUp]
   public void OneTimeSetUp()
   {
-    Group = VehicleGroup.CreateBasicVehicleGroup(new VehicleGroup.MockSettings
+    Group = MapVehicleGroup.CreateBasicMapVehicleGroup(new VehicleGroup.MockSettings
     {
-      vehicleDef = Crawler, passengers = 2
+      size = new IntVec2(5, 5), passengers = 2
     });
     TestUtils.ForceSpawn(Test.Vehicle);
     Test.Vehicle.DoTick();

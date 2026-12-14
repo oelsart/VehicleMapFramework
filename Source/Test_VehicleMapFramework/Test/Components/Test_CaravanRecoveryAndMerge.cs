@@ -13,7 +13,7 @@ namespace VehicleMapFramework.Test;
 [TestFixture(TestType.Playing)]
 internal sealed class Test_CaravanRecoveryAndMerge : IGenericTest
 {
-  public VehicleGroup Group { get; set; }
+  public MapVehicleGroup Group { get; set; }
 
   private IGenericTest Test => this;
   private PlanetTile tile;
@@ -25,7 +25,7 @@ internal sealed class Test_CaravanRecoveryAndMerge : IGenericTest
   {
     previousSetting = VehicleMapFramework.Settings.includeMapThings;
     VehicleMapFramework.Settings.includeMapThings = true;
-    Group = VehicleGroup.CreateBasicVehicleGroup(new VehicleGroup.MockSettings
+    Group = MapVehicleGroup.CreateBasicMapVehicleGroup(new VehicleGroup.MockSettings
     {
       vehicleDef = Crawler, passengers = 3, destroyInventory = true
     });
@@ -93,7 +93,7 @@ internal sealed class Test_CaravanRecoveryAndMerge : IGenericTest
     using var walkingScope = new ScopeWorldObject(walkingCaravan);
 
     using var other = CreateMapVehicle();
-    var otherVehicle = (VehiclePawnWithMap)other.vehicle;
+    var otherVehicle = other.vehicle;
     GenSpawn.Spawn(other.pawns[1], otherVehicle.VehicleMap.Center, otherVehicle.VehicleMap);
     var otherSteel = ThingMaker.MakeThing(ThingDefOf.Steel);
     otherSteel.stackCount = 7;
@@ -104,10 +104,10 @@ internal sealed class Test_CaravanRecoveryAndMerge : IGenericTest
     var recovered = stash.Notify_CaravanArrived(arriving);
     Assert.IsNotNull(recovered);
     using var recoveredScope = new ScopeWorldObject(recovered);
-    Expect.IsTrue(recovered.VehiclesListForReading.Contains(Test.Vehicle) &&
-                  recovered.VehiclesListForReading.Contains(other.vehicle), "Both vehicles join recovered caravan");
-    Expect.IsTrue(Group.pawns[1].Spawned && Group.pawns[1].Map == Test.VehicleMap,
-      "Stashed vehicle pawn remains inside");
+    Expect.IsTrue(recovered.VehiclesListForReading.Contains(Test.Vehicle), "Stashed vehicle joins recovered caravan");
+    Expect.IsTrue(recovered.VehiclesListForReading.Contains(other.vehicle), "Arriving vehicle joins recovered caravan");
+    Expect.IsTrue(Group.pawns[1].Spawned, "Stashed vehicle pawn remains spawned");
+    Expect.AreEqual(Test.VehicleMap, Group.pawns[1].Map, "Stashed vehicle pawn remains on vehicle map");
     Expect.IsTrue(other.pawns[1].Spawned && other.pawns[1].Map == otherVehicle.VehicleMap,
       "Arriving vehicle pawn remains inside");
     Expect.AreEqual(10, steel.stackCount, "Stashed vehicle stack remains intact");
@@ -214,7 +214,7 @@ internal sealed class Test_CaravanRecoveryAndMerge : IGenericTest
     var first = CaravanHelper.MakeVehicleCaravan([Test.Vehicle, Group.pawns[0]], Faction.OfPlayer, tile, true);
     using var firstScope = new ScopeWorldObject(first);
     using var other = CreateMapVehicle();
-    var otherVehicle = (VehiclePawnWithMap)other.vehicle;
+    var otherVehicle = other.vehicle;
     var emptyMap = otherVehicle.VehicleMap;
     var second = CaravanHelper.MakeVehicleCaravan([other.vehicle, other.pawns[0]], Faction.OfPlayer, tile, true);
     using var secondScope = new ScopeWorldObject(second);
@@ -239,7 +239,7 @@ internal sealed class Test_CaravanRecoveryAndMerge : IGenericTest
     var first = CaravanHelper.MakeVehicleCaravan([Test.Vehicle, Group.pawns[0]], Faction.OfPlayer, tile, true);
     using var firstScope = new ScopeWorldObject(first);
     using var other = CreateMapVehicle();
-    var otherVehicle = (VehiclePawnWithMap)other.vehicle;
+    var otherVehicle = other.vehicle;
     GenSpawn.Spawn(other.pawns[1], otherVehicle.VehicleMap.Center, otherVehicle.VehicleMap);
     var otherSteel = ThingMaker.MakeThing(ThingDefOf.Steel);
     otherSteel.stackCount = 7;
@@ -289,11 +289,11 @@ internal sealed class Test_CaravanRecoveryAndMerge : IGenericTest
       "Interior stack is listed once");
   }
 
-  private static VehicleGroup CreateMapVehicle()
+  private static MapVehicleGroup CreateMapVehicle()
   {
-    var group = VehicleGroup.CreateBasicVehicleGroup(new VehicleGroup.MockSettings
+    var group = MapVehicleGroup.CreateBasicMapVehicleGroup(new VehicleGroup.MockSettings
     {
-      vehicleDef = Crawler, passengers = 2, destroyInventory = true
+      size = new IntVec2(5, 5), passengers = 2, destroyInventory = true
     });
     TestUtils.ForceSpawn(group.vehicle);
     return group;

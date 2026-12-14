@@ -14,11 +14,12 @@ public static class TestUtility
 {
   public static VehicleDef Crawler => DefDatabase<VehicleDef>.GetNamed("MV_Crawler");
   public static VehicleDef Pantodon => DefDatabase<VehicleDef>.GetNamed("MV_Pantodon");
-  
-  public static VehicleGroup DefaultVehicleGroup => VehicleGroup.CreateBasicVehicleGroup(new VehicleGroup.MockSettings
-  {
-    vehicleDef = Crawler, drivers = 1
-  });
+
+  public static MapVehicleGroup DefaultVehicleGroup =>
+    MapVehicleGroup.CreateBasicMapVehicleGroup(new VehicleGroup.MockSettings
+    {
+      size = new IntVec2(5, 5), drivers = 1
+    });
 
   public static bool EvacuateFromTestArea(Pawn pawn)
   {
@@ -88,10 +89,10 @@ public static class TestUtility
     return pawn;
   }
 
-  public static VehicleGroup CreateBasicMapVehicleGroup(VehicleGroup.MockSettings settings)
+  public static MapVehicleGroup CreateBasicMapVehicleGroup(VehicleGroup.MockSettings settings)
   {
     settings.vehicleDef ??= MapVehicleDefGenerator.CreateVehicleDef(settings);
-    return VehicleGroup.CreateBasicVehicleGroup(settings);
+    return MapVehicleGroup.CreateBasicMapVehicleGroup(settings);
   }
 
   public static Ability_GrapplingHook GrapplingAbility =>

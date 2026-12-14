@@ -3,7 +3,6 @@ using RimWorld;
 using SmashTools;
 using UnityEngine;
 using UnityEngine.Assertions;
-using Vehicles.Tests;
 using Verse;
 
 namespace VehicleMapFramework.Test;
@@ -17,7 +16,7 @@ internal sealed class Test_CompPowerNetLink : IGenericTest
 
   private IGenericTest Test => this;
 
-  public required VehicleGroup Group { get; set; }
+  public required MapVehicleGroup Group { get; set; }
 
   [OneTimeSetUp]
   public void OneTimeSetUp()
@@ -46,8 +45,8 @@ internal sealed class Test_CompPowerNetLink : IGenericTest
   [OneTimeTearDown]
   public void OneTimeTearDown()
   {
-    sourceLink.parent.Destroy();
-    sinkLink.parent.Destroy();
+    if (sourceLink is { parent.Destroyed: false }) sourceLink.parent.Destroy();
+    if (sinkLink is { parent.Destroyed: false }) sinkLink.parent.Destroy();
     Test.DisposeGroup();
   }
 

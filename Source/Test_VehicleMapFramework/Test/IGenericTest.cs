@@ -5,9 +5,9 @@ namespace VehicleMapFramework.Test;
 
 public interface IGenericTest
 {
-  VehicleGroup Group { get; set; }
+  MapVehicleGroup Group { get; set; }
 
-  VehiclePawnWithMap Vehicle => (VehiclePawnWithMap)Group.vehicle;
+  VehiclePawnWithMap Vehicle => Group.vehicle;
 
   Pawn Pawn => Group.pawns[0];
 

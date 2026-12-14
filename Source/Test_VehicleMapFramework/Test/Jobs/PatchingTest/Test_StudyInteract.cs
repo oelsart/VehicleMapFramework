@@ -17,6 +17,24 @@ internal sealed class Test_StudyInteract(VehicleGroup group) : WorkGiverTestBase
 
   private const string OpenActivatedDialog = "OpenActivatedDialog";
 
+  private static void SpawnMonolithForTest(Pawn pawn)
+  {
+    var component = Current.Game.GetComponent<GameComponent_Anomaly>();
+    var cell = FromRUCorner(pawn.Map, 3);
+    if (component.MonolithSpawned && component.monolith.Map == pawn.Map)
+      component.monolith.DeSpawn();
+    component.SpawnNewMonolith(cell, pawn.Map);
+    ActivateMonolithForTest(pawn);
+  }
+
+  private static void ActivateMonolithForTest(Pawn pawn)
+  {
+    var component = Current.Game.GetComponent<GameComponent_Anomaly>();
+    component.lastLevelActivationLetterSent = 6;
+    pawn.pather.TryRecoverFromUnwalkablePosition();
+    component.monolith.Activate(pawn);
+  }
+
   [LoadIfAnomalyActive]
   private new class BeforePatching(Test_StudyInteract parent) : WorkGiverTestBase.BeforePatching(parent)
   {
@@ -25,21 +43,19 @@ internal sealed class Test_StudyInteract(VehicleGroup group) : WorkGiverTestBase
       VMF_Harmony.Instance.Patch(
         AccessTools.Method(typeof(Building_VoidMonolith), OpenActivatedDialog),
         ((Delegate)PatchSuppressDialog).Method);
-      var component = Current.Game.GetComponent<GameComponent_Anomaly>();
-      component.lastLevelActivationLetterSent = 6;
-      var cell = FromRUCorner(Pawn.Map, 3);
-      if (component.MonolithSpawned && component.monolith.Map == Pawn.Map)
-        component.monolith.DeSpawn();
-      component.SpawnNewMonolith(cell, Pawn.Map);
-
-      Pawn.pather.TryRecoverFromUnwalkablePosition();
-      component.monolith.Activate(Pawn);
+      SpawnMonolithForTest(Pawn);
     }
   }
 
   [LoadIfAnomalyActive]
   private new class AfterPatching(Test_StudyInteract parent) : WorkGiverTestBase.AfterPatching(parent)
   {
+    [SetUp]
+    public void SetUp()
+    {
+      ActivateMonolithForTest(Pawn);
+    }
+
     public override void TearDown()
     {
       Thing.allowDestroyNonDestroyable = true;

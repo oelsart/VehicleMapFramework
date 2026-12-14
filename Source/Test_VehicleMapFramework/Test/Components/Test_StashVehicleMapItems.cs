@@ -15,7 +15,7 @@ namespace VehicleMapFramework.Test;
 [TestFixture(TestType.Playing)]
 internal sealed class Test_StashVehicleMapItems : IGenericTest
 {
-  public VehicleGroup Group { get; set; }
+  public MapVehicleGroup Group { get; set; }
 
   private IGenericTest Test => this;
   private Thing steel;
@@ -23,9 +23,9 @@ internal sealed class Test_StashVehicleMapItems : IGenericTest
   [SetUp]
   public void SetUp()
   {
-    Group = VehicleGroup.CreateBasicVehicleGroup(new VehicleGroup.MockSettings
+    Group = MapVehicleGroup.CreateBasicMapVehicleGroup(new VehicleGroup.MockSettings
     {
-      vehicleDef = Crawler, passengers = 2, destroyInventory = true
+      size = new IntVec2(5, 5), passengers = 2, destroyInventory = true
     });
     TestUtils.ForceSpawn(Test.Vehicle);
     steel = ThingMaker.MakeThing(ThingDefOf.Steel);
