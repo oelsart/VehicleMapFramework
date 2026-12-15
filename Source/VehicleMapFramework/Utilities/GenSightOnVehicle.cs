@@ -179,7 +179,6 @@ public static class GenSightOnVehicle
     var targetBand = AsAboveSoBelow.GetTargetBand(t);
     if (t.def.size == IntVec2.One)
     {
-      Log.Message($"{start.ToBaseMapCoord(map)}, {t.PositionOnBaseMap}, {map}");
       return LineOfSight(start.ToBaseMapCoord(map), t.PositionOnBaseMap, map.GroundMap, sourceBand, targetBand, skipFirstCell, validator);
     }
     foreach (var c in t.MovedOccupiedRect())

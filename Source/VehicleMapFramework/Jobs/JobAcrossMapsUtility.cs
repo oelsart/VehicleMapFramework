@@ -103,13 +103,6 @@ public static class JobAcrossMapsUtility
     public Job NextJobOrMe => job.GetCachedDriverDirect is JobDriver_GotoDestMap driver ? driver.nextJob ?? job : job;
   }
 
-  public static Job NextJobOfGotoDestMapJob(Pawn pawn)
-  {
-    var driver = pawn.jobs.curDriver as JobDriver_GotoDestMap;
-    return driver?.nextJob;
-  }
-
-
   extension(Pawn pawn)
   {
     public Job NextJobOrCurJob
@@ -120,6 +113,8 @@ public static class JobAcrossMapsUtility
         return driver?.nextJob ?? pawn.CurJob;
       }
     }
+    
+    public JobDef NextJobOrCurJobDef => pawn.NextJobOrCurJob?.def;
   }
 
   public static bool NoNeedVirtualMapTransfer(Map pawnMap, Map targetMap, WorkGiverDef workGiver)

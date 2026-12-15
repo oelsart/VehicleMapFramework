@@ -1,6 +1,7 @@
 ﻿using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using RimWorld.Planet;
 using UnityEngine;
 using Verse;
 using Verse.AI;
@@ -34,16 +35,9 @@ public static class Patch_JobDriver_GoToAnimationSpot_MakeGoToToil
       var curJob = actor.CurJob;
       var target = curJob.GetTarget(TargetIndex.A);
       var thingMap = target.Thing?.MapHeld;
-      if (thingMap != null && actor.Map != thingMap && actor.CanReach(target,
-            PathEndMode.OnCell,
-            Danger.Deadly,
-            false,
-            false,
-            TraverseMode.ByPawn,
-            thingMap,
-            out var exitSpot,
-            out var enterSpot,
-            out var spotsQueue))
+      if (thingMap != null && actor.Map != thingMap &&
+          actor.CanReach(target, PathEndMode.OnCell, Danger.Deadly, false, false, TraverseMode.ByPawn,
+            thingMap, out var exitSpot, out var enterSpot, out var spotsQueue))
       {
         JobAcrossMapsUtility.StartGotoDestMapJob(actor, exitSpot, enterSpot, spotsQueue);
       }
@@ -59,7 +53,8 @@ public static class Patch_ActionController_GetGrappleReport
   public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
   {
     return PatchHelper.CreateCodeMatcherFast(instructions, generator)
-      .MatchEndForward(CodeMatch.Calls(CachedMethodInfo.g_Thing_Map), new CodeMatch(OpCodes.Ceq))
+      .MatchEndForward(CodeMatch.Calls(CachedMethodInfo.g_Thing_Map),
+        CodeMatch.WithOpcodes([OpCodes.Beq, OpCodes.Beq_S, OpCodes.Ceq]))
       .DeclareLocal(typeof(Map), out var map)
       .Insert(
         new CodeInstruction(OpCodes.Stloc_S, map),
@@ -78,10 +73,12 @@ public static class Patch_ActionController_GetGrappleReport
 [PatchLevel(Level.Safe)]
 public static class Patch_JobDriver_GrapplePawn_GiveJob
 {
-  public static void Prefix(Pawn grappler, Pawn target)
+  public static void Postfix(Pawn grappler, Pawn target, bool __result)
   {
-    grappler.RemoveTargetInfo();
+	  if (!__result) return;
+	  
     target.TargetInfo = grappler;
+    grappler.CurJob.globalTarget = GlobalTargetInfo.Invalid;
   }
 }
 
@@ -329,35 +326,13 @@ public static class Patch_AnimPartSnapshot_GetWorldDirection
 //Jobをすり替えたらエラーを出す処理をしていたので回避する。一応GotoDestMapJobのnextJobはちゃんとチェックするよ
 [HarmonyPatchCategory(PatchCategories.MeleeAnimation)]
 [HarmonyPatch("AM.UI.DraftedFloatMenuOptionsUI", "ExecutionEnabledOnClick")]
-[PatchLevel(Level.Sensitive)]
+[PatchLevel(Level.Cautious)]
 public static class Patch_DraftedFloatMenuOptionsUI_ExecutionEnabledOnClick
 {
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions,
-    ILGenerator generator)
+  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
-    var codes = instructions.ToList();
-    var pos = codes.FindIndex(c =>
-      c.opcode == OpCodes.Ldstr && ((string)c.operand).StartsWith("CRITICAL ERROR: Failed to force interrupt"));
-    var label = generator.DefineLabel();
-
-    var ldarg1 = CodeInstruction.LoadArgument(1);
-    codes[pos].MoveLabelsTo(ldarg1);
-    codes.InsertRange(pos,
-    [
-      ldarg1,
-      ((Delegate)JobAcrossMapsUtility.NextJobOfGotoDestMapJob).Method.CallInstruction,
-      new CodeInstruction(OpCodes.Dup),
-      new CodeInstruction(OpCodes.Brfalse_S, label),
-      new CodeInstruction(OpCodes.Dup),
-      CodeInstruction.LoadField(typeof(Job), nameof(Job.def)),
-      new CodeInstruction(OpCodes.Ldsfld, AccessTools.Field("AM.AM_DefOf:AM_WalkToExecution")),
-      new CodeInstruction(OpCodes.Ceq),
-      new CodeInstruction(OpCodes.Brfalse_S, label),
-      new CodeInstruction(OpCodes.Pop),
-      new CodeInstruction(OpCodes.Ret),
-      new CodeInstruction(OpCodes.Pop).WithLabels(label)
-    ]);
-
-    return codes;
+    return instructions.MethodReplacer(
+	    AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.CurJobDef)),
+	    ((Delegate)JobAcrossMapsUtility.get_NextJobOrCurJobDef).Method);
   }
 }
