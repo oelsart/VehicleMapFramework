@@ -63,7 +63,7 @@ public static class Patch_Building_HunterKillerSupportSystem_DrawTargetArea
 [PatchLevel(Level.Sensitive)]
 public static class Patch_Building_HunterKillerSupportSystem_TargetingParameters_Delegate
 {
-  private static MethodBase TargetMethod()
+  private static MethodInfo TargetMethod()
   {
     return GenTypes.GetTypeInAnyAssembly("DNX.Building_HunterKillerSupportSystem", "DNX")
       .GetDeclaredMethods().FirstOrDefault(m => m.Name.Contains("<get_TargetingParameters>"));
@@ -95,19 +95,29 @@ public static class Patch_Building_GhoulBomberBay_DrawAt
   }
 }
 
-
 [HarmonyPatchCategory(PatchCategories.DefensiveNetwork)]
 [HarmonyPatch("DNX.Building_GhoulBomberBay", "LaunchStrike")]
-[PatchLevel(Level.Cautious)]
+[PatchLevel(Level.Safe)]
 public static class Patch_Building_GhoulBomberBay_LaunchStrike
 {
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-  {
-    return instructions.MethodReplacer(
-      (CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_BaseMap_Thing),
-      (CachedMethodInfo.g_Thing_Position, CachedMethodInfo.m_PositionOnBaseMapSpawned),
-      (CachedMethodInfo.g_LocalTargetInfo_Cell, CachedMethodInfo.m_CellOnBaseMapSpawned));
-  }
+	public static void Prefix(Building __instance, ref LocalTargetInfo target, ref Map destination)
+	{
+		if (destination is not null)
+			return;
+
+		if (target.Thing?.Map is { } thingMap)
+		{
+      if (thingMap != __instance.Map)
+      {
+        destination = thingMap.GroundMap;
+        target = target.Thing.PositionOnBaseMap;
+      }
+    }
+		else if (__instance.IsOnVehicleMap)
+		{
+			destination = __instance.GroundMap;
+		}
+	}
 }
 
 [HarmonyPatchCategory(PatchCategories.DefensiveNetwork)]
