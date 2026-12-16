@@ -115,21 +115,34 @@ public static class Patch_StoreUtility_TryFindBestBetterStoreCellForWorker
 [PatchLevel(Level.Safe)]
 public static class Patch_StoreUtility_IsGoodStoreCell
 {
-  public static bool Prefix(IntVec3 c, Map map, Thing t, Pawn carrier, Faction faction, ref bool __result)
+  public static bool Prefix(IntVec3 c, Map map, Thing t, Pawn carrier, Faction faction, ref bool __result,
+    out Patch_ForbidUtility_IsForbidden.PrefixDisabler? __state)
   {
+    __state = null;
     if (carrier is null) return true;
     var departMap = carrier.DepartMap;
     var targetMap = carrier.TargetMap;
     if (departMap is not null || targetMap is not null)
     {
       carrier.DepartMap = null;
-      __result = StoreAcrossMapsUtility.IsGoodStoreCell(c, targetMap ?? map, t, carrier, faction);
-      carrier.DepartMap = departMap;
+      try
+      {
+        __result = StoreAcrossMapsUtility.IsGoodStoreCell(c, targetMap ?? map, t, carrier, faction);
+      }
+      finally
+      {
+        carrier.DepartMap = departMap;
+      }
       return false;
     }
 
+    if (carrier.CurJob?.globalTarget.Map is not null)
+      __state = new Patch_ForbidUtility_IsForbidden.PrefixDisabler();
     return true;
   }
+
+  public static void Finalizer(Patch_ForbidUtility_IsForbidden.PrefixDisabler? __state) =>
+    (__state as IDisposable)?.Dispose();
 }
 
 [HarmonyPatch(typeof(StoreUtility), nameof(StoreUtility.TryFindBestBetterNonSlotGroupStorageFor))]
@@ -153,7 +166,7 @@ public static class Patch_HaulAIUtility_HaulToCellStorageJob
   [PatchLevel(Level.Cautious)]
   public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
-    return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_PawnTargetMapOrMap);
+    return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_TargetMapOrMap);
   }
 
   [HarmonyBefore(StackGap.HarmonyId)]
