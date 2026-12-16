@@ -624,7 +624,7 @@ public static class Patch_Toils_Goto_GotoBuild
 [HarmonyBefore(ProgressionEducation.HarmonyId)]
 public static class Patch_ReservationUtility_ReserveSittableOrSpot
 {
-  public static bool Prefix(Pawn pawn, IntVec3 exactSittingPos, Job job, ref Map __state)
+  public static bool Prefix(Pawn pawn, IntVec3 exactSittingPos, Job job, ref VirtualTeleporter? __state)
   {
     if (pawn is null)
       return true;
@@ -641,23 +641,19 @@ public static class Patch_ReservationUtility_ReserveSittableOrSpot
 
     if (pawn.Map != map && pawn.BaseMapOrCaravan == map.BaseMapOrCaravan)
     {
-      __state = pawn.Map;
-      pawn.VirtualMapTransfer(map);
+      __state = new VirtualTeleporter(pawn, map);
     }
 
     return exactSittingPos.InBounds(map);
   }
 
-  public static void Finalizer(Pawn pawn, IntVec3 exactSittingPos, Job job, Map __state, bool __result)
+  public static void Finalizer(Pawn pawn, IntVec3 exactSittingPos, Job job, VirtualTeleporter? __state, bool __result)
   {
-    if (__state != null)
+    var destMap = pawn.Map;
+    __state?.Dispose();
+    if (__result)
     {
-      var destMap = pawn.Map;
-      pawn.VirtualMapTransfer(__state);
-      if (__result)
-      {
-        job.globalTarget = new GlobalTargetInfo(exactSittingPos, destMap);
-      }
+      job.globalTarget = new GlobalTargetInfo(exactSittingPos, destMap);
     }
   }
 }
@@ -668,42 +664,38 @@ public static class Patch_ReservationUtility_ReserveSittableOrSpot
 [PatchLevel(Level.Safe)]
 public static class Patch_ReservationUtility_CanReserveSittableOrSpot
 {
-  public static bool Prefix(Pawn pawn, IntVec3 exactSittingPos, Thing ignoreThing, ref Map __state)
+  public static bool Prefix(Pawn pawn, IntVec3 exactSittingPos, Thing ignoreThing, ref VirtualTeleporter? __state)
   {
     if (pawn?.Map is null)
       return false;
 
-    var map = ignoreThing?.Map ?? pawn.TargetMap;
+    var map = ignoreThing?.Map ?? pawn.TargetMap ?? pawn.CurJob?.globalTarget.Map;
     if (map is null)
       return true;
     if (pawn.Map != map && pawn.GroundMap == map.GroundMap)
     {
-      __state = pawn.Map;
-      pawn.VirtualMapTransfer(map);
+      __state = new VirtualTeleporter(pawn, map);
     }
 
     return exactSittingPos.InBounds(map);
   }
 
-  public static void Finalizer(Pawn pawn, Map __state)
-  {
-    if (__state != null)
-    {
-      pawn.VirtualMapTransfer(__state);
-    }
-  }
+  public static void Finalizer(VirtualTeleporter? __state) => __state?.Dispose();
 }
 
 [HarmonyPatch(typeof(Toils_Ingest), nameof(Toils_Ingest.TryFindFreeSittingSpotOnThing))]
 [PatchLevel(Level.Safe)]
 public static class Patch_Toils_Ingest_TryFindFreeSittingSpotOnThing
 {
-  public static void Prefix(Thing t, Pawn pawn)
+  public static void Prefix(Thing t, Pawn pawn, out TargetInfo __state)
   {
-    if (pawn.Map != t.Map && t.Map != null)
-    {
-      pawn.CurJob?.globalTarget = t;
-    }
+	  __state = pawn.TargetInfo;
+    pawn.TargetInfo = t;
+  }
+
+  public static void Finalizer(Thing t, Pawn pawn, in IntVec3 cell, in TargetInfo __state, bool __result)
+  {
+	  pawn.TargetInfo = __result ? new TargetInfo(cell, t.Map) : __state;
   }
 }
 
