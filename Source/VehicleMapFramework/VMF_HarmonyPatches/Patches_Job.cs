@@ -605,21 +605,17 @@ public static class Patch_Toils_Goto_GotoCell_TargetIndex
 {
   public static void Postfix(TargetIndex ind, PathEndMode peMode, Toil __result)
   {
-    var initAction = __result.initAction;
-    __result.initAction = () =>
+    __result.AddPreInitAction(() =>
     {
       var pawn = __result.actor;
       var dest = pawn.CurJob.GetTarget(ind);
-      var target = pawn.TryGetTargetInfo(out var pawnTarget) ? pawnTarget : (TargetInfo)pawn.CurJob.globalTarget;
-      if (!dest.HasThing && pawn.Position == dest.Cell && target.IsValid &&
-          (LocalTargetInfo)target == dest && target.Map is { } map && map != pawn.Map)
+      var target = pawn.CurJob.globalTarget;
+      if (!dest.HasThing && pawn.Position == dest.Cell && target is { IsValid: true, HasThing: false } &&
+          target.Cell == dest.Cell && target.Map is { } map && map != pawn.Map)
       {
-        pawn.pather.StartPath(dest, peMode);
-        return;
+        Patch_Toils_Goto_GotoCell.TryStartGotoDestMapJob(pawn, dest, peMode, map, true);
       }
-
-      initAction();
-    };
+    });
   }
 }
 
@@ -635,13 +631,27 @@ public static class Patch_Toils_Goto_GotoCell
       var actor = __result.actor;
       var curJob = actor.CurJob;
       var target = FindTarget(curJob, cell);
-      if (target.IsValid && actor.Map != target.Thing.MapHeld && actor.CanReach(target, peMode, Danger.Deadly,
-            false, false, TraverseMode.ByPawn, target.Thing.MapHeld, out var exitSpot, out var enterSpot,
-            out var spotsQueue))
-      {
-        JobAcrossMapsUtility.StartGotoDestMapJob(actor, exitSpot, enterSpot, spotsQueue);
-      }
+      if (target.IsValid)
+        TryStartGotoDestMapJob(actor, target, peMode, target.Thing.MapHeld);
     });
+  }
+
+  internal static void TryStartGotoDestMapJob(Pawn pawn, LocalTargetInfo target, PathEndMode peMode, Map targetMap,
+    bool consumeGlobalTarget = false)
+  {
+    if (pawn.jobs.curDriver is JobDriverAcrossMaps ||
+        pawn.Map == targetMap ||
+        !pawn.CanReach(target, peMode, Danger.Deadly, false, false, TraverseMode.ByPawn,
+          targetMap, out var exitSpot, out var enterSpot, out var spotsQueue))
+      return;
+
+    if (consumeGlobalTarget)
+    {
+      pawn.RemoveTargetInfo();
+      pawn.CurJob.globalTarget = GlobalTargetInfo.Invalid;
+    }
+
+    JobAcrossMapsUtility.StartGotoDestMapJob(pawn, exitSpot, enterSpot, spotsQueue);
   }
 
   private static LocalTargetInfo FindTarget(Job job, IntVec3 cell)

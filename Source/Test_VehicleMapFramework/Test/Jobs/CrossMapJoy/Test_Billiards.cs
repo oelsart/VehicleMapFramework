@@ -85,7 +85,9 @@ internal sealed class Test_Billiards : CrossMapJoyTestBase
   }
 
   [Test]
-  private void GotoCell_SameCoordinatesOnOtherMap_StartsMapTransition()
+  [TestCase(false)]
+  [TestCase(true)]
+  private IEnumerator GotoCell_SameCoordinatesOnOtherMap_StartsMapTransition(bool stalePawnTarget)
   {
     var pawn = Context.Pawn;
     var cell = Context.VehicleMap.Center;
@@ -98,8 +100,40 @@ internal sealed class Test_Billiards : CrossMapJoyTestBase
 
     var job = JobMaker.MakeJob(JobDefOf.Goto, cell);
     job.globalTarget = new GlobalTargetInfo(cell, destinationMap);
+    if (stalePawnTarget)
+      pawn.TargetInfo = new TargetInfo(cell, Context.VehicleMap);
     pawn.jobs.StartJob(job, JobCondition.InterruptForced);
     Expect.AreEqual(VMF_DefOf.VMF_GotoDestMap, pawn.CurJobDef,
       "Identical coordinates on different maps must not count as arrival");
+    if (pawn.CurJobDef != VMF_DefOf.VMF_GotoDestMap)
+      yield break;
+
+    using (new TimeSpeedScope(TimeSpeed.Ultrafast))
+    {
+      var deadline = Find.TickManager.TicksGame + 2500;
+      var frames = 0;
+      while (pawn.Map != destinationMap && Find.TickManager.TicksGame < deadline && frames++ < 10000)
+        yield return null;
+    }
+
+    Expect.AreEqual(destinationMap, pawn.Map, "The pawn must reach the destination map.");
+    Expect.AreEqual(JobDefOf.Goto, pawn.CurJobDef, "The original job must resume after crossing.");
+  }
+
+  [Test]
+  private void GotoCell_ConflictingPawnTarget_DoesNotOverrideJobTarget()
+  {
+    var pawn = Context.Pawn;
+    var cell = Context.VehicleMap.Center;
+    var spawnedPawn = GenSpawn.Spawn(pawn, cell, Context.VehicleMap);
+    Assert.IsNotNull(spawnedPawn);
+    var job = JobMaker.MakeJob(JobDefOf.Goto, cell);
+    job.globalTarget = new GlobalTargetInfo(cell + IntVec3.North, Context.Map);
+    pawn.TargetInfo = new TargetInfo(cell, Context.Map);
+
+    pawn.jobs.StartJob(job, JobCondition.InterruptForced);
+    Expect.AreNotEqual(VMF_DefOf.VMF_GotoDestMap, pawn.CurJobDef,
+      "A pawn target must not override a different job destination.");
+    Expect.AreEqual(Context.VehicleMap, pawn.Map);
   }
 }
