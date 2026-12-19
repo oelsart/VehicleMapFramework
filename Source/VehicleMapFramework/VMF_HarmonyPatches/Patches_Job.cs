@@ -634,11 +634,7 @@ public static class Patch_Toils_Goto_GotoCell
     {
       var actor = __result.actor;
       var curJob = actor.CurJob;
-      var allTargets = new[] { curJob.targetA, curJob.targetB, curJob.targetC }.ConcatIfNotNull(curJob.targetQueueA)
-        .ConcatIfNotNull(curJob.targetQueueB);
-      var target = allTargets.FirstOrFallback(
-        t => t.HasThing && (t.Cell == cell || (t.Thing.Spawned && t.Thing.InteractionCell == cell)),
-        LocalTargetInfo.Invalid);
+      var target = FindTarget(curJob, cell);
       if (target.IsValid && actor.Map != target.Thing.MapHeld && actor.CanReach(target, peMode, Danger.Deadly,
             false, false, TraverseMode.ByPawn, target.Thing.MapHeld, out var exitSpot, out var enterSpot,
             out var spotsQueue))
@@ -647,6 +643,32 @@ public static class Patch_Toils_Goto_GotoCell
       }
     });
   }
+
+  private static LocalTargetInfo FindTarget(Job job, IntVec3 cell)
+  {
+    if (Matches(job.targetA, cell)) return job.targetA;
+    if (Matches(job.targetB, cell)) return job.targetB;
+    if (Matches(job.targetC, cell)) return job.targetC;
+    var target = FindInQueue(job.targetQueueA, cell);
+    return target.IsValid ? target : FindInQueue(job.targetQueueB, cell);
+  }
+
+  private static LocalTargetInfo FindInQueue(List<LocalTargetInfo> queue, IntVec3 cell)
+  {
+    if (queue is not null)
+    {
+      for (var i = 0; i < queue.Count; i++)
+      {
+        var target = queue[i];
+        if (Matches(target, cell)) return target;
+      }
+    }
+
+    return LocalTargetInfo.Invalid;
+  }
+
+  private static bool Matches(LocalTargetInfo target, IntVec3 cell) =>
+    target.HasThing && (target.Cell == cell || (target.Thing.Spawned && target.Thing.InteractionCell == cell));
 }
 
 [HarmonyPatch(typeof(Toils_Goto), nameof(Toils_Goto.GotoBuild))]
