@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using RimWorld;
+using System.Reflection.Emit;
 using Verse;
 using Verse.AI;
 
@@ -57,20 +58,38 @@ public static class Patch_JobGiver_GetJoy_TryGiveJobFromJoyGiverDefDirect
   }
 }
 
-[HarmonyPatch(typeof(WatchBuildingUtility), nameof(WatchBuildingUtility.TryFindBestWatchCell))]
-[PatchLevel(Level.Safe)]
-public static class Patch_WatchBuildingUtility_TryFindBestWatchCell
+[HarmonyPatch(typeof(JoyGiver_InteractBuilding), nameof(JoyGiver_InteractBuilding.TryGiveJob))]
+[PatchLevel(Level.Sensitive)]
+public static class Patch_JoyGiver_InteractBuilding_TryGiveJob
 {
   private static bool Prepare() => VehicleMapFramework.Settings is { joyPatches: true };
-  
-  public static void Prefix(Thing toWatch, Pawn pawn, ref VirtualTeleporter? __state)
+
+  public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
   {
-    var thingMap = toWatch.MapHeld;
-    if (thingMap is not null && thingMap != pawn.Map)
-    {
-      __state = new VirtualTeleporter(pawn, thingMap);
-    }
+    var calls = CodeMatch.Calls(AccessTools.Method(typeof(JoyGiver_InteractBuilding), "TryGivePlayJob"));
+    return PatchHelper.CreateCodeMatcherFast(instructions, generator)
+      .MatchStartForward(CodeMatch.IsLdarg(0), CodeMatch.IsLdarg(1), CodeMatch.IsLdloc(), calls)
+      .DeclareLocal(typeof(VirtualTeleporter), out var teleporter)
+      .InsertAndAdvance(
+        CodeInstruction.LoadArgument(1),
+        CodeInstruction.LoadLocal(0),
+        ((Delegate)TeleportToTargetMap).Method.CallInstruction,
+        new CodeInstruction(OpCodes.Stloc, teleporter))
+      .WrapInTryFinally<Job>(
+        [calls],
+        out var result,
+        new CodeInstruction(OpCodes.Ldloca, teleporter),
+        new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(VirtualTeleporter), nameof(IDisposable.Dispose))))
+      .Insert(new CodeInstruction(OpCodes.Ldloc_S, result))
+      .Instructions();
   }
 
-  public static void Finalizer(VirtualTeleporter? __state) => __state?.Dispose();
+  private static VirtualTeleporter TeleportToTargetMap(Pawn pawn, Thing target)
+  {
+    var targetMap = target.MapHeld;
+    if (targetMap is null || targetMap == pawn.Map || targetMap.GroundMap != pawn.GroundMap)
+      return default;
+
+    return new VirtualTeleporter(pawn, targetMap);
+  }
 }

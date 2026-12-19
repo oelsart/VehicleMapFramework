@@ -69,6 +69,43 @@ public static class PatchHelper
   
   extension(CodeMatcher codeMatcher)
   {
+    // The range must have an empty stack at its boundaries and no branches into or out of it.
+    public CodeMatcher WrapInTryFinally(CodeMatch[] endConditions, params CodeInstruction[] finallyInstructions)
+    {
+      finallyInstructions[0].blocks.Add(new ExceptionBlock(ExceptionBlockType.BeginFinallyBlock));
+
+      return codeMatcher
+        .DefineLabel(out var done)
+        .InsertAndAdvance(new CodeInstruction(OpCodes.Nop).WithBlocks(
+          new ExceptionBlock(ExceptionBlockType.BeginExceptionBlock)))
+        .MatchEndForward(endConditions).Advance()
+        .InsertAndAdvance(new CodeInstruction(OpCodes.Leave, done))
+        .InsertAndAdvance(finallyInstructions)
+        .InsertAndAdvance(
+          new CodeInstruction(OpCodes.Endfinally).WithBlocks(new ExceptionBlock(ExceptionBlockType.EndExceptionBlock)),
+          new CodeInstruction(OpCodes.Nop).WithLabels(done));
+    }
+
+    public CodeMatcher WrapInTryFinally<T>(
+      CodeMatch[] endConditions, out LocalBuilder result, params CodeInstruction[] finallyInstructions)
+    {
+      finallyInstructions[0].blocks.Add(new ExceptionBlock(ExceptionBlockType.BeginFinallyBlock));
+
+      return codeMatcher
+        .DefineLabel(out var done)
+        .InsertAndAdvance(new CodeInstruction(OpCodes.Nop).WithBlocks(
+          new ExceptionBlock(ExceptionBlockType.BeginExceptionBlock)))
+        .MatchEndForward(endConditions).Advance()
+        .DeclareLocal(typeof(T), out result)
+        .InsertAndAdvance(
+          new CodeInstruction(OpCodes.Stloc, result),
+          new CodeInstruction(OpCodes.Leave, done))
+        .InsertAndAdvance(finallyInstructions)
+        .InsertAndAdvance(
+          new CodeInstruction(OpCodes.Endfinally).WithBlocks(new ExceptionBlock(ExceptionBlockType.EndExceptionBlock)),
+          new CodeInstruction(OpCodes.Nop).WithLabels(done));
+    }
+
     public CodeMatcher NonFocusedMapVehicleForThing(out LocalBuilder vehicle)
     {
       return codeMatcher.NonFocusedMapVehicle(out vehicle, CodeInstruction.LoadArgument(0));
