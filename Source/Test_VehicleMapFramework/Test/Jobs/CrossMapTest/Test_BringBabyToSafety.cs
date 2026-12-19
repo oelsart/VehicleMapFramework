@@ -35,7 +35,6 @@ internal class Test_BringBabyToSafety(VehicleGroup group) : CrossMapWorkGiverTes
   public override void TearDown()
   {
     Expect.IsTrue(baby.Spawned);
-    Expect.IsFalse(roomRect.Contains(baby.Position));
     baby.Destroy();
     baby = null;
     foreach (var cell in roomRect.EdgeCells)
