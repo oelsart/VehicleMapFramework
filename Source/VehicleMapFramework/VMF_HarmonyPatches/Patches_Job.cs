@@ -569,6 +569,60 @@ public static class Patch_Pawn_PathFollower_StartPath
   }
 }
 
+[HarmonyPatch(typeof(Toils_Misc), nameof(Toils_Misc.FindRandomAdjacentReachableCell))]
+[PatchLevel(Level.Safe)]
+public static class Patch_Toils_Misc_FindRandomAdjacentReachableCell_Toil
+{
+  public static void Postfix(TargetIndex adjacentToInd, TargetIndex cellInd, Toil __result)
+  {
+    var initAction = __result.initAction;
+    __result.initAction = () =>
+    {
+      var pawn = __result.actor;
+      var job = pawn.CurJob;
+      var thing = job.GetTarget(adjacentToInd).Thing;
+      var targetMap = thing is { Spawned: true } ? thing.Map : null;
+      if (targetMap is null || targetMap == pawn.Map || targetMap.GroundMap != pawn.GroundMap)
+      {
+        initAction();
+        return;
+      }
+
+      using (new VirtualTeleporter(pawn, targetMap, pawn.PositionOnAnotherMap(targetMap), true))
+      {
+        initAction();
+      }
+
+      if (pawn.CurJob == job && job.GetTarget(cellInd) is { IsValid: true, HasThing: false } target)
+        job.globalTarget = new GlobalTargetInfo(target.Cell, targetMap);
+    };
+  }
+}
+
+[HarmonyPatch(typeof(Toils_Goto), nameof(Toils_Goto.GotoCell), typeof(TargetIndex), typeof(PathEndMode))]
+[PatchLevel(Level.Safe)]
+public static class Patch_Toils_Goto_GotoCell_TargetIndex
+{
+  public static void Postfix(TargetIndex ind, PathEndMode peMode, Toil __result)
+  {
+    var initAction = __result.initAction;
+    __result.initAction = () =>
+    {
+      var pawn = __result.actor;
+      var dest = pawn.CurJob.GetTarget(ind);
+      var target = pawn.TryGetTargetInfo(out var pawnTarget) ? pawnTarget : (TargetInfo)pawn.CurJob.globalTarget;
+      if (!dest.HasThing && pawn.Position == dest.Cell && target.IsValid &&
+          (LocalTargetInfo)target == dest && target.Map is { } map && map != pawn.Map)
+      {
+        pawn.pather.StartPath(dest, peMode);
+        return;
+      }
+
+      initAction();
+    };
+  }
+}
+
 //targetにThingが入ってるのにGotoCellを使ってるようなケースでは先にマップが違うかどうかチェックする
 [HarmonyPatch(typeof(Toils_Goto), nameof(Toils_Goto.GotoCell), typeof(IntVec3), typeof(PathEndMode))]
 [PatchLevel(Level.Safe)]
