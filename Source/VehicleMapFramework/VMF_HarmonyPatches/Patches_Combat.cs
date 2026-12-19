@@ -73,6 +73,7 @@ public static class Patch_Projectile_Launch
 }
 
 //最初のthing.MapをBaseMapに変更し、ThingCoveredには逆にthing.Mapを渡す
+[HarmonyBefore(VehicleRaidFramework.HarmonyId)]
 [HarmonyPatch(typeof(Projectile), "CanHit")]
 [PatchLevel(Level.Sensitive)]
 public static class Patch_Projectile_CanHit
