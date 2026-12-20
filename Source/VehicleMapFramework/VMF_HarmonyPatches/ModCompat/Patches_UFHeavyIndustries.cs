@@ -1,8 +1,11 @@
-﻿using System.Reflection.Emit;
+﻿using System.Collections;
+using System.Reflection.Emit;
 using HarmonyLib;
 using RimWorld;
+using SmashTools;
 using UnityEngine;
 using Verse;
+using Waylith.Injection;
 using static VehicleMapFramework.ModCompat.UFHeavyIndustries;
 
 namespace VehicleMapFramework.VMF_HarmonyPatches;
@@ -10,17 +13,31 @@ namespace VehicleMapFramework.VMF_HarmonyPatches;
 [StaticConstructorOnStartupPriority(Priority.Low)]
 internal static class Patches_UFHeavyIndustries
 {
-  static Patches_UFHeavyIndustries()
+	static Patches_UFHeavyIndustries()
+	{
+		if (UFHeavyIndustries.Active)
+		{
+			VMF_Harmony.PatchCategory(PatchCategories.UFHeavyIndustries);
+		}
+	}
+	
+  private sealed class ShieldTransform
   {
-    if (UFHeavyIndustries.Active)
-    {
-      VMF_Harmony.PatchCategory(PatchCategories.UFHeavyIndustries);
-      Patch_Bombardment_TryDoExplosion.Prefixes.Add(InterceptBombardment);
-    }
+    public Vector3 position;
+    public float angle;
+    public bool nonFocused;
+    public bool initialized;
+    public bool refreshing;
   }
 
-  private static bool InterceptBombardment(Bombardment bombardment, Bombardment.BombardmentProjectile projectile)
+  extension(VehiclePawnWithMap vehicle)
   {
+    private extern ref Dictionary<int, ShieldTransform> ShieldTransformsField { [InjectedField] get; }
+  }
+
+  internal static bool InterceptBombardment(Bombardment bombardment, Bombardment.BombardmentProjectile projectile)
+  {
+    using var scope = FocusMapScope.FocusMapUnsafe(bombardment.Map.BaseMap());
     return !BombardmentIntercept(projectile.targetCell, bombardment.Map, bombardment.instigator, DamageDefOf.Bomb);
   }
 
@@ -37,6 +54,72 @@ internal static class Patches_UFHeavyIndustries
            ReferenceEquals(ProjectileInterceptors.CurrentPrefixProjectile, projectile)
       ? projectile.TargetMapOrMap
       : projectile.Map;
+  }
+
+  internal static void RefreshShieldPositions(MapComponent grid, IDictionary groups)
+  {
+    if (!grid.map.IsVehicleMapOf(out var vehicle) || !vehicle.Spawned || groups.Count == 0)
+      return;
+
+    var transforms = vehicle.ShieldTransformsField ??= [];
+    if (!transforms.TryGetValue(grid.map.uniqueID, out var transform))
+    {
+      foreach (var mapId in transforms.Keys.ToArray())
+      {
+        if (!Find.Maps.Any(map => map.uniqueID == mapId))
+          transforms.Remove(mapId);
+      }
+      transforms.Add(grid.map.uniqueID, transform = new ShieldTransform());
+    }
+    var position = vehicle.cachedDrawPos;
+    var angle = vehicle.FullAngle;
+    var nonFocused = grid.map.IsNonFocusedVehicleMap;
+    if (transform.refreshing || transform.initialized && transform.position == position &&
+        Mathf.Approximately(transform.angle, angle) && transform.nonFocused == nonFocused)
+      return;
+
+    transform.refreshing = true;
+    try
+    {
+      grid.map.GetCachedMapComponent<VehiclePawnWithMapCache>().ForceResetDrawPosCache();
+      foreach (var network in groups.Values)
+      {
+        // Rebuild geometry without advancing the shield's tick or recharge.
+        UpdateShieldNetwork(network, Params<(bool, bool, bool, object)>.Get((false, false, true, null)));
+        ReindexShieldNetwork(grid, SingleParam.Get(network));
+      }
+
+      transform.position = position;
+      transform.angle = angle;
+      transform.nonFocused = nonFocused;
+      transform.initialized = true;
+    }
+    finally
+    {
+      transform.refreshing = false;
+    }
+  }
+}
+
+[HarmonyPatchCategory(PatchCategories.UFHeavyIndustries)]
+[HarmonyPatch("DeflectorShields.ShieldGrid", "MapComponentTick")]
+[PatchLevel(Level.Safe)]
+public static class Patch_DeflectorShields_ShieldGrid_MapComponentTick
+{
+  public static void Prefix(MapComponent __instance, IDictionary ___groups)
+  {
+    Patches_UFHeavyIndustries.RefreshShieldPositions(__instance, ___groups);
+  }
+}
+
+[HarmonyPatchCategory(PatchCategories.UFHeavyIndustries)]
+[HarmonyPatch("DeflectorShields.ShieldGrid", "PrepareCoverageQueries")]
+[PatchLevel(Level.Safe)]
+public static class Patch_DeflectorShields_ShieldGrid_PrepareCoverageQueries
+{
+  public static void Prefix(MapComponent __instance, IDictionary ___groups)
+  {
+    Patches_UFHeavyIndustries.RefreshShieldPositions(__instance, ___groups);
   }
 }
 
@@ -71,9 +154,29 @@ public static class Patch_Verb_ShootWithOffsetECT_BaseTryCastShot
 
 [HarmonyPatchCategory(PatchCategories.UFHeavyIndustries)]
 [HarmonyPatch("DeflectorShields.ProjectileInterception", "Prefix")]
-[PatchLevel(Level.Cautious)]
 public static class Patch_DeflectorShields_ProjectileInterception_Prefix
 {
+  [PatchLevel(Level.Safe)]
+  public static void Prefix([HarmonyArgument(0)] Projectile projectile, out int? __state)
+  {
+    __state = null;
+    if (!ReferenceEquals(ProjectileInterceptors.CurrentPrefix, UFHeavyIndustries.ProjectileInterceptor) ||
+        !ReferenceEquals(ProjectileInterceptors.CurrentPrefixProjectile, projectile) ||
+        projectile.TargetMapOrMap != Find.CurrentMap || projectile.Map == Find.CurrentMap)
+      return;
+
+    __state = Current.Game.currentMapIndex;
+    Current.Game.currentMapIndex = (sbyte)projectile.Map.Index;
+  }
+
+  [PatchLevel(Level.Safe)]
+  public static void Finalizer(int? __state)
+  {
+    if (__state is { } index)
+      Current.Game.currentMapIndex = (sbyte)index;
+  }
+
+  [PatchLevel(Level.Cautious)]
   public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
     return PatchHelper.CreateCodeMatcherFast(instructions)
@@ -101,6 +204,7 @@ public static class Patch_DeflectorShields_OverheadLandingInterception_Prefix
     if (checkingVehicleMaps || !projectile.Spawned || !projectile.def.projectile.flyOverhead)
       return true;
 
+    using var scope = FocusMapScope.FocusMapUnsafe(projectile.Map);
     checkingVehicleMaps = true;
     try
     {
@@ -155,6 +259,7 @@ public static class Patch_DeflectorShields_BeamInterception_Trace
     if (checkingVehicleMaps || map.IsVehicleMapOf(out _))
       return;
 
+    using var scope = FocusMapScope.FocusMapUnsafe(map);
     checkingVehicleMaps = true;
     try
     {
@@ -198,77 +303,25 @@ public static class Patch_DeflectorShields_BeamInterception_Trace
 
 [HarmonyPatchCategory(PatchCategories.UFHeavyIndustries)]
 [HarmonyPatch("DeflectorShields.InstantBeamInterception", "Intercept")]
-[PatchLevel(Level.Sensitive)]
+[PatchLevel(Level.Cautious)]
 public static class Patch_DeflectorShields_InstantBeamInterception
 {
   public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
-    return PatchHelper.CreateCodeMatcherFast(instructions)
-      .MatchStartForward(CodeMatch.IsLdarg(1))
-      .ThrowIfInvalid("Could not find the instant beam origin.")
-      .Repeat(matcher => matcher.Advance().InsertAndAdvance(
-        new CodeInstruction(OpCodes.Ldarg_0),
-        ((Delegate)ToBaseMapOrigin).Method.CallInstruction))
-      .Instructions()
-      .MethodReplacer(
-        (CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_BaseMap_Thing),
-        (CachedMethodInfo.g_LocalTargetInfo_Cell, CachedMethodInfo.m_CellOnBaseMapSpawned));
-  }
-
-  private static Vector3 ToBaseMapOrigin(Vector3 origin, Beam beam)
-  {
-    return beam.Launcher is { } launcher ? origin.ToThingBaseMapCoord(launcher) : origin;
+    return instructions.MethodReplacer(
+      (CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_BaseMap_Thing),
+      (CachedMethodInfo.g_LocalTargetInfo_Cell, CachedMethodInfo.m_CellOnBaseMapSpawned));
   }
 }
 
 [HarmonyPatchCategory(PatchCategories.UFHeavyIndustries)]
 [HarmonyPatch("DeflectorShields.SweepBeamInterception", "ResolveShot")]
-[PatchLevel(Level.Sensitive)]
+[PatchLevel(Level.Cautious)]
 public static class Patch_DeflectorShields_SweepBeamInterception
 {
   public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
-    var interpolatedPosition =
-      AccessTools.PropertyGetter(typeof(Verb_ShootBeam), nameof(Verb_ShootBeam.InterpolatedPosition))
-      ?? throw new MissingMethodException(nameof(Verb_ShootBeam), nameof(Verb_ShootBeam.InterpolatedPosition));
-    return PatchHelper.CreateCodeMatcherFast(instructions)
-      .MatchEndForward(CodeMatch.IsLdarga(1), CodeMatch.Calls(CachedMethodInfo.m_IntVec3_ToVector3Shifted))
-      .ThrowIfInvalid("Could not find the sweep beam source.")
-      .Advance()
-      .InsertAndAdvance(
-        new CodeInstruction(OpCodes.Ldarg_0),
-        ((Delegate)ToBaseMapPosition).Method.CallInstruction)
-      .MatchEndForward(CodeMatch.IsLdarg(3), CodeMatch.Calls(CachedMethodInfo.m_IntVec3_ToVector3Shifted))
-      .ThrowIfInvalid("Could not find the sweep beam hit position.")
-      .Advance()
-      .InsertAndAdvance(
-        new CodeInstruction(OpCodes.Ldarg_0),
-        ((Delegate)ToBaseMapPosition).Method.CallInstruction)
-      .Start()
-      .MatchEndForward(CodeMatch.IsLdarg(3), new CodeMatch(OpCodes.Ldobj, typeof(IntVec3)))
-      .ThrowIfInvalid("Could not find the sweep beam hit cell.")
-      .Repeat(matcher => matcher.Advance().InsertAndAdvance(
-        new CodeInstruction(OpCodes.Ldarg_0),
-        ((Delegate)ToBaseMapCell).Method.CallInstruction))
-      .Instructions()
-      .MethodReplacer(
-        (CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_BaseMap_Thing),
-        (interpolatedPosition, ((Delegate)InterpolatedPositionOnBaseMap).Method));
-  }
-
-  private static Vector3 ToBaseMapPosition(Vector3 position, Verb_ShootBeam verb)
-  {
-    return position.ToThingBaseMapCoord(verb.Caster);
-  }
-
-  private static Vector3 InterpolatedPositionOnBaseMap(Verb_ShootBeam verb)
-  {
-    return verb.InterpolatedPosition.ToThingBaseMapCoord(verb.Caster);
-  }
-
-  private static IntVec3 ToBaseMapCell(IntVec3 cell, Verb_ShootBeam verb)
-  {
-    return cell.ToBaseMapCoord(verb.Caster.Map);
+    return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_BaseMap_Thing);
   }
 }
 

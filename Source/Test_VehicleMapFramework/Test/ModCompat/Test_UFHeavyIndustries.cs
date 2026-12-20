@@ -19,6 +19,16 @@ internal sealed class Test_UFHeavyIndustries
   private delegate void TestPostfix(Vector3 newExactPos, TestState __state);
   private delegate void TestFinalizer(TestState __state);
 
+  private static bool? instantBeamIntercepted;
+
+  private static void RecordInstantBeamInterception(bool __result) => instantBeamIntercepted = __result;
+
+  private static void ThrowOnVehicleShieldTrace(MapComponent __instance)
+  {
+    if (__instance.map.IsVehicleMap)
+      throw new InvalidOperationException("Expected test exception.");
+  }
+
   private struct TestState
   {
     public string value;
@@ -27,7 +37,9 @@ internal sealed class Test_UFHeavyIndustries
   public Test_UFHeavyIndustries() { }
 
   [Test]
-  private IEnumerator BombardmentOnVehicleMapUsesBaseMapShield()
+  [TestCase(false)]
+  [TestCase(true)]
+  private IEnumerator AttacksFromVehicleMapUseGroundShield(bool sweepShot)
   {
     var groundMap = Find.CurrentMap;
     var shield = (ThingWithComps)ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("KT_ATFieldGenerator"));
@@ -65,15 +77,59 @@ internal sealed class Test_UFHeavyIndustries
     var launcher = ThingMaker.MakeThing(ThingDefOf.Steel);
     using var launcherScope = new ScopeEntity(launcher);
     GenSpawn.Spawn(launcher, vehicle.VehicleMap.Center + IntVec3.North * 10, vehicle.VehicleMap);
-    var beam = (Beam)GenSpawn.Spawn(DefDatabase<ThingDef>.GetNamed("Bullet_BeamRepeater"),
-      launcher.PositionOnBaseMapSpawned, groundMap);
-    using var beamScope = new ScopeEntity(beam);
-    AccessTools.Field(typeof(Projectile), "launcher").SetValue(beam, launcher);
-    var interceptBeam = AccessTools.Method("DeflectorShields.InstantBeamInterception:Intercept");
-    Assert.IsNotNull(interceptBeam);
-    var instantBeam = AccessTools.MethodDelegate<Func<Beam, Vector3, LocalTargetInfo, bool>>(interceptBeam);
-    var beamIntercepted = instantBeam(beam, launcher.Position.ToVector3Shifted(), new LocalTargetInfo(groundMap.Center));
-    Expect.IsTrue(beamIntercepted, "A ground-map shield should intercept a beam fired from a vehicle map.");
+    var beamTarget = groundMap.Center + IntVec3.East * 40 + IntVec3.South * 55;
+    var trace = MethodInvoker.GetHandler(AccessTools.Method("DeflectorShields.BeamInterception:Trace"));
+    object[] traceArguments =
+      [groundMap, null, launcher.DrawPos, beamTarget.ToVector3Shifted(), IntVec3.Invalid, null, Vector3.zero];
+    var crossesShield = (bool)trace(null, traceArguments);
+    Assert.IsTrue(crossesShield, "The shield should cross the firing path.");
+    var network = AccessTools.FieldRefAccess<object>("DeflectorShields.ShieldSpan:Network")(traceArguments[5]);
+    var energy = AccessTools.FieldRefAccess<float>("DeflectorShields.ShieldNetwork:energy");
+    traceArguments[2] = launcher.DrawPos.ToBaseMapCoord(vehicle);
+    var crossesShieldWithIncorrectOrigin = (bool)trace(null, traceArguments);
+    Assert.IsFalse(crossesShieldWithIncorrectOrigin, "The test path must distinguish a double-converted origin.");
+
+    if (!sweepShot)
+    {
+      var launchedBeam = (Beam)GenSpawn.Spawn(DefDatabase<ThingDef>.GetNamed("Bullet_BeamRepeater"),
+        launcher.PositionOnBaseMapSpawned, groundMap);
+      using var launchedBeamScope = new ScopeEntity(launchedBeam);
+      var interceptBeam = AccessTools.Method("DeflectorShields.InstantBeamInterception:Intercept");
+      Assert.IsNotNull(interceptBeam);
+      var harmony = new Harmony("VehicleMapFramework.Test.InstantBeam");
+      harmony.Patch(interceptBeam, postfix: new HarmonyMethod(((Action<bool>)RecordInstantBeamInterception).Method));
+      instantBeamIntercepted = null;
+      try
+      {
+        launchedBeam.Launch(launcher, launcher.DrawPos, beamTarget, beamTarget, ProjectileHitFlags.All);
+      }
+      finally
+      {
+        harmony.Unpatch(interceptBeam, HarmonyPatchType.Postfix, harmony.Id);
+      }
+      Expect.IsTrue(instantBeamIntercepted == true, "An actual beam fired from a vehicle should hit the shield.");
+      yield break;
+    }
+
+    var pawn = PawnGenerator.GeneratePawn(PawnKindDefOf.Colonist, Faction.OfPlayer);
+    using var pawnScope = new ScopeEntity(pawn);
+    GenSpawn.Spawn(pawn, launcher.Position, vehicle.VehicleMap);
+    var weapon = (ThingWithComps)ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("Gun_BeamGraser"));
+    pawn.equipment.AddEquipment(weapon);
+    var sweep = (Verb_ShootBeam)weapon.GetComp<CompEquippable>().PrimaryVerb;
+    sweep.verbProps = sweep.verbProps.MemberwiseClone();
+    sweep.verbProps.range = 100f;
+    sweep.verbProps.requireLineOfSight = false;
+    var target = beamTarget.ToVector3Shifted();
+    AccessTools.Field(typeof(Verb), "currentTarget").SetValue(sweep, new LocalTargetInfo(beamTarget));
+    AccessTools.Field(typeof(Verb), "cachedTicksBetweenBurstShots").SetValue(sweep, 1);
+    AccessTools.Field(typeof(Verb_ShootBeam), "initialTargetPosition").SetValue(sweep, target);
+    AccessTools.Field(typeof(Verb_ShootBeam), "path").SetValue(sweep, new List<Vector3> { target });
+    var energyBefore = energy(network);
+    var fireSweep = AccessTools.MethodDelegate<Func<Verb_ShootBeam, bool>>(
+      AccessTools.Method(typeof(Verb_ShootBeam), "TryCastShot"));
+    fireSweep(sweep);
+    Expect.IsTrue(energy(network) < energyBefore, "An actual sweep beam fired from a vehicle should hit the shield.");
   }
 
   [Test]
@@ -89,7 +145,7 @@ internal sealed class Test_UFHeavyIndustries
     GenSpawn.Spawn(vehicle, groundMap.Center, groundMap);
     var shield = (ThingWithComps)ThingMaker.MakeThing(DefDatabase<ThingDef>.GetNamed("KT_ATFieldGenerator"));
     using var shieldScope = new ScopeEntity(shield);
-    GenSpawn.Spawn(shield, vehicle.VehicleMap.Center, vehicle.VehicleMap);
+    GenSpawn.Spawn(shield, vehicle.VehicleMap.Center + IntVec3.East * 3, vehicle.VehicleMap);
     shield.GetComp<CompPowerTrader>().PowerOn = true;
 
     var deadline = Find.TickManager.TicksGame + 600;
@@ -219,6 +275,116 @@ internal sealed class Test_UFHeavyIndustries
       AccessTools.MethodDelegate<Func<Bombardment, Bombardment.BombardmentProjectile, bool>>(check);
     var intercepted = checkBombardment(bombardment, projectile);
     Expect.IsTrue(intercepted, "A shield on the vehicle map should intercept bombardment on the ground map.");
+
+    object[] oldArguments =
+      [groundMap, null, start.ToVector3Shifted(), end.ToVector3Shifted(), IntVec3.Invalid, null, Vector3.zero];
+    Assert.IsTrue((bool)traceBeam(null, oldArguments), "The shield should still be active before the move.");
+    var shieldPositionBefore = shield.DrawPos;
+    var energyBeforeMove = AccessTools.FieldRefAccess<float>("DeflectorShields.ShieldNetwork:energy")(network);
+    var displacement = IntVec3.East * 60;
+    vehicle.Position += displacement;
+    vehicle.RecacheDrawPos(vehicle.Position.ToVector3Shifted());
+    object[] movedArguments =
+      [groundMap, null, (start + displacement).ToVector3Shifted(), (end + displacement).ToVector3Shifted(),
+        IntVec3.Invalid, null, Vector3.zero];
+    var movedBeamIntercepted = (bool)traceBeam(null, movedArguments);
+    Assert.IsTrue(shield.DrawPos.x - shieldPositionBefore.x > 50f, "The shield device should move with the vehicle.");
+    Expect.IsTrue(movedBeamIntercepted, "A vehicle-map shield should follow the vehicle after it moves.");
+    Expect.IsFalse((bool)traceBeam(null, oldArguments), "The shield should not remain at its old position.");
+    Expect.AreApproximatelyEqual(energyBeforeMove,
+      AccessTools.FieldRefAccess<float>("DeflectorShields.ShieldNetwork:energy")(network),
+      "Moving a shield should not change its energy.");
+
+    var centerBeforeRotation = shield.Position.ToBaseMapCoord(vehicle);
+    object[] beforeRotation =
+      [groundMap, null, (centerBeforeRotation + IntVec3.West * 35).ToVector3Shifted(),
+        (centerBeforeRotation + IntVec3.West * 25).ToVector3Shifted(), IntVec3.Invalid, null, Vector3.zero];
+    Assert.IsTrue((bool)traceBeam(null, beforeRotation), "The shield should be active before rotation.");
+    var offsetBeforeRotation = ((Vector3)beforeRotation[6]).x - centerBeforeRotation.x;
+    vehicle.Rotation = Rot4.East;
+    var centerAfterRotation = shield.Position.ToBaseMapCoord(vehicle);
+    Assert.AreNotEqual(centerBeforeRotation, centerAfterRotation, "The shield device should rotate with the vehicle.");
+    object[] afterRotation =
+      [groundMap, null, (centerAfterRotation + IntVec3.West * 35).ToVector3Shifted(),
+        (centerAfterRotation + IntVec3.West * 25).ToVector3Shifted(), IntVec3.Invalid, null, Vector3.zero];
+    Assert.IsTrue((bool)traceBeam(null, afterRotation), "The shield should be active after rotation.");
+    var offsetAfterRotation = ((Vector3)afterRotation[6]).x - centerAfterRotation.x;
+    Expect.IsTrue(Math.Abs(offsetAfterRotation - offsetBeforeRotation) < 0.1f,
+      "The shield contour should rotate with the vehicle.");
+
+    var movedStart = centerAfterRotation + IntVec3.West * 35;
+    var movedEnd = centerAfterRotation + IntVec3.West * 25;
+    var movedShot = (Projectile)GenSpawn.Spawn(DefDatabase<ThingDef>.GetNamed("Bullet_AssaultRifle"), movedStart, groundMap);
+    using var movedShotScope = new ScopeEntity(movedShot);
+    movedShot.Launch(bombardment, movedStart.ToVector3Shifted(), movedEnd, movedEnd, ProjectileHitFlags.All);
+    Expect.IsTrue(checkProjectile(movedShot, movedStart.ToVector3Shifted(), movedEnd.ToVector3Shifted()),
+      "The moved shield should intercept projectiles as well as beams.");
+
+    using (FocusMapScope.FocusMapUnsafe(vehicle.VehicleMap))
+    {
+      var drawPlanet = VehicleMapFramework.Settings.drawPlanet;
+      try
+      {
+        VehicleMapFramework.Settings.drawPlanet = false;
+        object[] focusedArguments =
+          [groundMap, null, movedStart.ToVector3Shifted(), movedEnd.ToVector3Shifted(), IntVec3.Invalid, null, Vector3.zero];
+        Expect.IsTrue((bool)traceBeam(null, focusedArguments),
+          "A vehicle-map shield should intercept ground-map attacks while viewing the vehicle map.");
+
+        var grid = (MapComponent)vehicle.VehicleMap.GetComponent(ModCompat.UFHeavyIndustries.ShieldGridType);
+        grid.MapComponentTick();
+        var localCenter = shield.Position;
+        object[] localArguments =
+          [vehicle.VehicleMap, null, (localCenter + IntVec3.West * 35).ToVector3Shifted(),
+            (localCenter + IntVec3.West * 25).ToVector3Shifted(), IntVec3.Invalid, null, Vector3.zero];
+        Expect.IsTrue((bool)traceBeam(null, localArguments),
+          "The shield geometry should return to vehicle-map coordinates for the interior view.");
+
+        var shieldTrace = AccessTools.Method("DeflectorShields.ShieldGrid:Trace");
+        var harmony = new Harmony("VehicleMapFramework.Test.FocusedShield");
+        harmony.Patch(shieldTrace, prefix: new HarmonyMethod(((Action<MapComponent>)ThrowOnVehicleShieldTrace).Method));
+        var failedShot = (Projectile)GenSpawn.Spawn(DefDatabase<ThingDef>.GetNamed("Bullet_AssaultRifle"), movedStart, groundMap);
+        using var failedShotScope = new ScopeEntity(failedShot);
+        failedShot.Launch(bombardment, movedStart.ToVector3Shifted(), movedEnd, movedEnd, ProjectileHitFlags.All);
+        try
+        {
+          Expect.Throws<InvalidOperationException>(() =>
+            checkProjectile(failedShot, movedStart.ToVector3Shifted(), movedEnd.ToVector3Shifted()));
+          Expect.ReferencesAreEqual(vehicle.VehicleMap, Find.CurrentMap);
+        }
+        finally
+        {
+          harmony.Unpatch(shieldTrace, HarmonyPatchType.Prefix, harmony.Id);
+        }
+
+        var focusedShot = (Projectile)GenSpawn.Spawn(DefDatabase<ThingDef>.GetNamed("Bullet_AssaultRifle"), movedStart, groundMap);
+        using var focusedShotScope = new ScopeEntity(focusedShot);
+        focusedShot.Launch(bombardment, movedStart.ToVector3Shifted(), movedEnd, movedEnd, ProjectileHitFlags.All);
+        Expect.IsTrue(checkProjectile(focusedShot, movedStart.ToVector3Shifted(), movedEnd.ToVector3Shifted()),
+          "The shield should intercept ground-map projectiles while viewing the vehicle map.");
+        Expect.ReferencesAreEqual(vehicle.VehicleMap, Find.CurrentMap);
+
+        grid.MapComponentTick();
+        var focusedShell = (Projectile)GenSpawn.Spawn(DefDatabase<ThingDef>.GetNamed("Bullet_Shell_HighExplosive"),
+          centerAfterRotation, groundMap);
+        using var focusedShellScope = new ScopeEntity(focusedShell);
+        focusedShell.Launch(bombardment, movedStart.ToVector3Shifted(), centerAfterRotation, centerAfterRotation,
+          ProjectileHitFlags.All);
+        Expect.IsFalse(interceptOverhead(focusedShell),
+          "The shield should intercept overhead projectiles while viewing the vehicle map.");
+        Expect.ReferencesAreEqual(vehicle.VehicleMap, Find.CurrentMap);
+
+        grid.MapComponentTick();
+        var focusedBombardment = new Bombardment.BombardmentProjectile(1, centerAfterRotation);
+        Expect.IsTrue(checkBombardment(bombardment, focusedBombardment),
+          "The shield should intercept bombardment while viewing the vehicle map.");
+        Expect.ReferencesAreEqual(vehicle.VehicleMap, Find.CurrentMap);
+      }
+      finally
+      {
+        VehicleMapFramework.Settings.drawPlanet = drawPlanet;
+      }
+    }
   }
 
   [Test]

@@ -471,6 +471,8 @@ public static class ModCompat
     public static ProjectileInterceptor ProjectileInterceptor { get; private set; }
     public static FastInvokeHandler TraceBeam { get; private set; }
     public static FastInvokeHandler ShieldGridHasDevices { get; private set; }
+    public static FastInvokeHandler UpdateShieldNetwork { get; private set; }
+    public static FastInvokeHandler ReindexShieldNetwork { get; private set; }
     public static Type ShieldGridType { get; private set; }
 
     static UFHeavyIndustries()
@@ -497,8 +499,15 @@ public static class ModCompat
         ShieldGridHasDevices = MethodInvoker.GetHandler(
           AccessTools.PropertyGetter(ShieldGridType, "HasDevices")
           ?? throw new MissingMemberException("DeflectorShields.ShieldGrid", "HasDevices"));
+        UpdateShieldNetwork = MethodInvoker.GetHandler(
+          AccessTools.Method("DeflectorShields.ShieldNetwork:Update")
+          ?? throw new MissingMethodException("DeflectorShields.ShieldNetwork", "Update"));
+        ReindexShieldNetwork = MethodInvoker.GetHandler(
+          AccessTools.Method(ShieldGridType, "Reindex")
+          ?? throw new MissingMethodException("DeflectorShields.ShieldGrid", "Reindex"));
         ProjectileInterceptor = ProjectileInterceptors.Register(projectilePrefix, projectilePostfix, projectileFinalizer,
           projectile => Patches_UFHeavyIndustries.HasShieldDevices(projectile.TargetMapOrMap));
+        Patch_Bombardment_TryDoExplosion.Prefixes.Add(Patches_UFHeavyIndustries.InterceptBombardment);
       });
     }
   }
