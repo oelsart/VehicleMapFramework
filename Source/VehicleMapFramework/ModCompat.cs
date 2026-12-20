@@ -465,6 +465,50 @@ public static class ModCompat
     }
   }
 
+  public class UFHeavyIndustriesCompat : CompatBase<UFHeavyIndustriesCompat>
+  {
+    static UFHeavyIndustriesCompat()
+    {
+      Initialize("KindSeal.LOL", () =>
+        ProjectileInterceptors.Register(((Delegate)InterceptProjectile).Method, null, null, priority: Priority.High));
+    }
+
+    private static bool InterceptProjectile(Projectile __instance, Vector3 lastExactPos, Vector3 newExactPos,
+      ref bool __result)
+    {
+      return Patch_Patch_Projectile_CheckForFreeInterceptBetween_Prefix.PrefixPatch(
+        __instance, lastExactPos, newExactPos, ref __result) || !__result;
+    }
+  }
+
+  public class CeleTechCompat : CompatBase<CeleTechCompat>
+  {
+    static CeleTechCompat()
+    {
+      Initialize("TOT.CeleTech.MKIII", () =>
+        ProjectileInterceptors.Register(((Delegate)InterceptProjectile).Method, null, null, priority: Priority.High));
+    }
+
+    private static bool InterceptProjectile(Projectile __instance, Vector3 lastExactPos, Vector3 newExactPos,
+      ref bool __result)
+    {
+      // The original prefix also returns false for an unintercepted zero-length path.
+      return Patch_CheckForFreeInterceptBetween_Prefix.PrefixPatch(__instance, lastExactPos, newExactPos, ref __result)
+             || !__result;
+    }
+  }
+
+  public class TabulaRasaCompat : CompatBase<TabulaRasaCompat>
+  {
+    static TabulaRasaCompat()
+    {
+      Initialize("neronix17.toolbox", () =>
+        ProjectileInterceptors.Register(null,
+          ((Delegate)Patch_Patch_Projectile_CheckForFreeInterceptBetween_Postfix.PostfixPatch).Method, null,
+          priority: Priority.High));
+    }
+  }
+
   public class MiscRobots : CompatBase<MiscRobots>
   {
     public static Type X2_AIRobot { get; private set; }
@@ -754,9 +798,20 @@ public static class ModCompat
         SectionLayer_OverlayPipes = t_SectionLayer_OverlayPipe.AllSubclassesNonAbstract();
         Designator_RemovePipe = GenTypes.GetTypeInAnyAssembly("Rimatomics.Designator_RemovePipe", nameof(Rimatomics));
         Designator_RemovePipe_RemovalMode = AccessTools.FieldRefAccess<int>(Designator_RemovePipe, "RemovalMode");
-        SectionLayer_ThingsPipe = GenTypes.GetTypeInAnyAssembly("Rimatomics.SectionLayer_ThingsPipe", nameof(Rimatomics));
-        BaseMissile = GenTypes.GetTypeInAnyAssembly("Rimatomics.BaseMissile", nameof(Rimatomics));
+        SectionLayer_ThingsPipe = GenTypes.GetTypeInAnyAssembly("Rimatomics.SectionLayer_ThingsPipe", nameof(Rimatomics))
+                                  ?? throw new TypeLoadException("Rimatomics.SectionLayer_ThingsPipe");
+        BaseMissile = GenTypes.GetTypeInAnyAssembly("Rimatomics.BaseMissile", nameof(Rimatomics))
+                      ?? throw new TypeLoadException("Rimatomics.BaseMissile");
+        ProjectileInterceptors.Register(((Delegate)InterceptProjectile).Method, null, null, priority: Priority.High);
       });
+    }
+
+    private static bool InterceptProjectile(Projectile __instance, Vector3 lastExactPos, Vector3 newExactPos,
+      ref bool __result)
+    {
+      // The original prefix also returns false for an unintercepted zero-length path.
+      return Patch_Patch_HarmonyPatches_H_CheckForFreeInterceptBetween_Prefix.PrefixPatch(
+        __instance, lastExactPos, newExactPos, ref __result) || !__result;
     }
     
     protected override bool ShouldDrawSectionLayers => true;

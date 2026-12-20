@@ -15,9 +15,6 @@ internal class Patches_Rimatomics
     if (Rimatomics.Active)
     {
       VMF_Harmony.PatchCategory(PatchCategories.Rimatomics);
-
-      Patch_Projectile_CheckForFreeInterceptBetween.Prefixes.Add(
-        Patch_Patch_HarmonyPatches_H_CheckForFreeInterceptBetween_Prefix.PrefixPatch);
     }
   }
 }

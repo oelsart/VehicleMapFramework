@@ -13,10 +13,9 @@ internal class Patches_CeleTech
 {
   static Patches_CeleTech()
   {
-    if (CeleTech)
+    if (CeleTechCompat.Active)
     {
       VMF_Harmony.PatchCategory(PatchCategories.CeleTechArsenal);
-      Patch_Projectile_CheckForFreeInterceptBetween.Prefixes.Add(Patch_CheckForFreeInterceptBetween_Prefix.PrefixPatch);
     }
   }
 }

@@ -117,19 +117,7 @@ public static class Patch_CompProjectileInterceptor_CheckIntercept
 [StaticConstructorOnStartup]
 public static class Patch_Projectile_CheckForFreeInterceptBetween
 {
-  // TabulaRasaのPostfixの引数順にちなむ
-  public delegate void Postfix(Projectile __instance, ref bool __result, Vector3 lastExactPos, Vector3 newExactPos);
-
-  public delegate bool Prefix(Projectile __instance, Vector3 lastExactPos, Vector3 newExactPos, ref bool __result);
-
-  private static readonly Action<Projectile, Thing, bool> Impact =
-    AccessTools.MethodDelegate<Action<Projectile, Thing, bool>>(AccessTools.Method(typeof(Projectile), "Impact"));
-
-  public static List<Prefix> Prefixes { get; } = [];
-
-  public static List<Postfix> Postfixes { get; } = [VanillaIntercept];
-
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
+  public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, ILGenerator generator)
   {
     return PatchHelper.CreateCodeMatcherFast(instructions, generator)
       .MatchStartForward(new CodeMatch(OpCodes.Ldarg_1), CodeMatch.Calls(CachedMethodInfo.m_ToIntVec3))
@@ -142,7 +130,7 @@ public static class Patch_Projectile_CheckForFreeInterceptBetween
         new CodeInstruction(OpCodes.Brfalse_S, label),
         new CodeInstruction(OpCodes.Ldc_I4_1),
         new CodeInstruction(OpCodes.Ret))
-      .InstructionEnumeration();
+      .Instructions();
   }
 
   private static bool CheckInterceptCrossMap(Projectile instance, Vector3 lastExactPos, Vector3 newExactPos)
@@ -154,25 +142,8 @@ public static class Patch_Projectile_CheckForFreeInterceptBetween
       instance.TargetMap = vehicle.VehicleMap;
       try
       {
-        for (var i = 0; i < Prefixes.Count; i++)
-        {
-          var result = false;
-          if (!Prefixes[i](instance, lastExactPos, newExactPos, ref result) && result)
-            return true;
-        }
-
-        for (var i = 0; i < Postfixes.Count; i++)
-        {
-          var result = false;
-          Postfixes[i](instance, ref result, lastExactPos, newExactPos);
-          if (instance.Destroyed)
-            return true;
-          if (result)
-          {
-            Impact(instance, null, true);
-            return true;
-          }
-        }
+        if (ProjectileInterceptors.Check(instance, lastExactPos, newExactPos))
+          return true;
       }
       finally
       {
@@ -180,23 +151,6 @@ public static class Patch_Projectile_CheckForFreeInterceptBetween
       }
     }
     return false;
-  }
-
-  private static void VanillaIntercept(Projectile instance, ref bool __result, Vector3 lastExactPos, Vector3 newExactPos)
-  {
-    var list = instance.TargetMapOrMap.listerThings.ThingsInGroup(ThingRequestGroup.ProjectileInterceptor);
-    for (var i = 0; i < list.Count; i++)
-    {
-      if (Patch_CompProjectileInterceptor_CheckIntercept.CheckIntercept(
-            list[i].TryGetComp<CompProjectileInterceptor>(),
-            instance,
-            lastExactPos,
-            newExactPos))
-      {
-        __result = true;
-        return;
-      }
-    }
   }
 }
 

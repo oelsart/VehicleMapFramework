@@ -11,12 +11,9 @@ internal static class Patches_TabulaRasa
 {
   static Patches_TabulaRasa()
   {
-    if (TabulaRasa)
+    if (TabulaRasaCompat.Active)
     {
       VMF_Harmony.PatchCategory(PatchCategories.TabulaRasa);
-
-      Patch_Projectile_CheckForFreeInterceptBetween.Postfixes.Add(
-        Patch_Patch_Projectile_CheckForFreeInterceptBetween_Postfix.PostfixPatch);
     }
   }
 }

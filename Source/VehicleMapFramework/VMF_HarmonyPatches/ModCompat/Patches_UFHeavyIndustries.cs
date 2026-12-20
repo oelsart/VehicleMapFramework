@@ -17,8 +17,6 @@ internal class Patches_UFHeavyIndustries
       VMF_Harmony.PatchCategory(PatchCategories.UFHeavyIndustries);
       try
       {
-        Patch_Projectile_CheckForFreeInterceptBetween.Prefixes.Add(
-          Patch_Patch_Projectile_CheckForFreeInterceptBetween_Prefix.PrefixPatch);
         var func = AccessTools.MethodDelegate<Func<Bombardment, Bombardment.BombardmentProjectile, bool>>(
           AccessTools.Method("ATFieldGenerator.Patch_Bombardment_TryDoExplosion:Prefix"));
         if (func is null) throw new NullReferenceException();
