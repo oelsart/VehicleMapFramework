@@ -16,9 +16,9 @@ internal class Patches_AnimalCages
 }
 
 [HarmonyPatchCategory(PatchCategories.AnimalCages)]
-[HarmonyPatch("AnimalCage.CageUtility", "IsCaptiveOf")]
+[HarmonyPatch("AnimalCage.CageUtility", "CurrentCage")]
 [PatchLevel(Level.Cautious)]
-public static class Patch_CageUtility_IsCaptiveOf
+public static class Patch_CageUtility_CurrentCage
 {
   public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
@@ -29,15 +29,4 @@ public static class Patch_CageUtility_IsCaptiveOf
   }
 
   private static IntVec3 DepartPositionOrPositionHeld(Pawn pawn) => pawn.DepartPosition ?? pawn.PositionHeld;
-}
-
-[HarmonyPatchCategory(PatchCategories.AnimalCages)]
-[HarmonyPatch("AnimalCage.CageUtility", "CurrentCage")]
-[PatchLevel(Level.Cautious)]
-public static class Patch_CageUtility_CurrentCage
-{
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
-  {
-    return Patch_CageUtility_IsCaptiveOf.Transpiler(instructions);
-  }
 }
