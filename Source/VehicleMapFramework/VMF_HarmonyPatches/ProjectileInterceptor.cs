@@ -17,6 +17,12 @@ public static class ProjectileInterceptors
   private static readonly Lock RegistrationLock = new();
   private static ProjectileInterceptor[] interceptors = [];
 
+  [ThreadStatic]
+  internal static Projectile CurrentPrefixProjectile;
+
+  [ThreadStatic]
+  internal static ProjectileInterceptor CurrentPrefix;
+
   /// <summary>
   /// Registers Harmony-style callbacks for cross-map checks. Supports the original argument names or indices,
   /// __instance, __result, __runOriginal, __state, __exception in finalizers, and ___projectileField.
@@ -87,7 +93,19 @@ public static class ProjectileInterceptors
         if (!interceptor.ShouldRun(instance))
           continue;
         states[index] = interceptor.DefaultState;
-        interceptor.Prefix(ref context, ref states[index]);
+        var previousPrefix = CurrentPrefixProjectile;
+        var previousInterceptor = CurrentPrefix;
+        CurrentPrefixProjectile = instance;
+        CurrentPrefix = interceptor;
+        try
+        {
+          interceptor.Prefix(ref context, ref states[index]);
+        }
+        finally
+        {
+          CurrentPrefixProjectile = previousPrefix;
+          CurrentPrefix = previousInterceptor;
+        }
       }
 
       if (context.runOriginal)

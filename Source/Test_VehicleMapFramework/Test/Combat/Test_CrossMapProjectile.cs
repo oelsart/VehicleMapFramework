@@ -190,6 +190,7 @@ internal sealed class Test_ProjectileInterceptors
       out string __state, ref bool __result)
     {
       Expect.ReferencesAreEqual(projectile, __instance);
+      Expect.ReferencesAreEqual(ground, Patches_UFHeavyIndustries.ProjectileShieldMap(__instance));
       Expect.AreEqual(startPos, __0);
       Expect.AreEqual(startPos, ___origin);
       __1 = clipped;

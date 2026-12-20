@@ -53,7 +53,6 @@ public static class ModCompat
   public static readonly bool PickUpAndHaulContinued = IsModActive("Memegoddess.PickUpAndHaul");
   public static readonly bool TextTool = IsModActive("ferny.TextTool");
   public static readonly bool TraderShips = IsModActive("automatic.traderships");
-  public static readonly bool UFHeavyIndustries = IsModActive("KindSeal.LOL");
   public static readonly bool NightmareCore = IsModActive("Nightmare.Core");
   public static readonly bool SmartPistol = IsModActive("rabiosus.smartpistol");
   public static readonly bool RealFogOfWar = IsModActive("Mlie.NWNRealFogOfWar");
@@ -465,19 +464,42 @@ public static class ModCompat
     }
   }
 
-  public class UFHeavyIndustriesCompat : CompatBase<UFHeavyIndustriesCompat>
+  public class UFHeavyIndustries : CompatBase<UFHeavyIndustries>
   {
-    static UFHeavyIndustriesCompat()
+    public static Func<IntVec3, Map, Thing, DamageDef, bool> BombardmentIntercept { get; private set; }
+    public static Func<Projectile, bool> OverheadIntercept { get; private set; }
+    public static ProjectileInterceptor ProjectileInterceptor { get; private set; }
+    public static FastInvokeHandler TraceBeam { get; private set; }
+    public static FastInvokeHandler ShieldGridHasDevices { get; private set; }
+    public static Type ShieldGridType { get; private set; }
+
+    static UFHeavyIndustries()
     {
       Initialize("KindSeal.LOL", () =>
-        ProjectileInterceptors.Register(((Delegate)InterceptProjectile).Method, null, null, priority: Priority.High));
-    }
-
-    private static bool InterceptProjectile(Projectile __instance, Vector3 lastExactPos, Vector3 newExactPos,
-      ref bool __result)
-    {
-      return Patch_Patch_Projectile_CheckForFreeInterceptBetween_Prefix.PrefixPatch(
-        __instance, lastExactPos, newExactPos, ref __result) || !__result;
+      {
+        BombardmentIntercept = AccessTools.MethodDelegate<Func<IntVec3, Map, Thing, DamageDef, bool>>(
+          AccessTools.Method("DeflectorShields.BombardmentInterception:TryIntercept")
+          ?? throw new MissingMethodException("DeflectorShields.BombardmentInterception", "TryIntercept"));
+        OverheadIntercept = AccessTools.MethodDelegate<Func<Projectile, bool>>(
+          AccessTools.Method("DeflectorShields.OverheadLandingInterception:Prefix")
+          ?? throw new MissingMethodException("DeflectorShields.OverheadLandingInterception", "Prefix"));
+        var projectilePrefix = AccessTools.Method("DeflectorShields.ProjectileInterception:Prefix")
+          ?? throw new MissingMethodException("DeflectorShields.ProjectileInterception", "Prefix");
+        var projectilePostfix = AccessTools.Method("DeflectorShields.ProjectileInterception:Postfix")
+          ?? throw new MissingMethodException("DeflectorShields.ProjectileInterception", "Postfix");
+        var projectileFinalizer = AccessTools.Method("DeflectorShields.ProjectileInterception:Finalizer")
+          ?? throw new MissingMethodException("DeflectorShields.ProjectileInterception", "Finalizer");
+        TraceBeam = MethodInvoker.GetHandler(
+          AccessTools.Method("DeflectorShields.BeamInterception:Trace")
+          ?? throw new MissingMethodException("DeflectorShields.BeamInterception", "Trace"));
+        ShieldGridType = GenTypes.GetTypeInAnyAssembly("DeflectorShields.ShieldGrid", "DeflectorShields")
+                         ?? throw new TypeLoadException("DeflectorShields.ShieldGrid");
+        ShieldGridHasDevices = MethodInvoker.GetHandler(
+          AccessTools.PropertyGetter(ShieldGridType, "HasDevices")
+          ?? throw new MissingMemberException("DeflectorShields.ShieldGrid", "HasDevices"));
+        ProjectileInterceptor = ProjectileInterceptors.Register(projectilePrefix, projectilePostfix, projectileFinalizer,
+          projectile => Patches_UFHeavyIndustries.HasShieldDevices(projectile.TargetMapOrMap));
+      });
     }
   }
 
