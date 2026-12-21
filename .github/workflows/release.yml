@@ -253,6 +253,15 @@ jobs:
         echo '{"seccomp-profile": "unconfined"}' | sudo tee /etc/docker/daemon.json
         sudo systemctl restart docker
 
+    - name: Prepare Steam changelog
+      id: steam_changelog
+      env:
+        CHANGELOG: ${{ needs.build_and_test.outputs.changelog }}
+      run: |
+        # The deploy action inserts this value directly into a quoted VDF string.
+        delimiter="$(uuidgen)"
+        printf 'body<<%s\n%s\n%s\n' "$delimiter" "${CHANGELOG//\"/\'}" "$delimiter" >> "$GITHUB_OUTPUT"
+
     - name: Deploy to Steam Workshop
       uses: m00nl1ght-dev/steam-workshop-deploy@v4
       with:
@@ -261,7 +270,7 @@ jobs:
         path: release-artifact/VehicleMapFramework
         appId: 294100
         publishedFileId: ${{ env.VMF_WORKSHOP_ID }}
-        changeNote: ${{ needs.build_and_test.outputs.changelog }}
+        changeNote: ${{ steps.steam_changelog.outputs.body }}
 
     - name: Discord Notification
       uses: sarisia/actions-status-discord@v1
