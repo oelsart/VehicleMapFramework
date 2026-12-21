@@ -379,8 +379,8 @@ public static class GenSightOnVehicle
           var halfwayBand = targetBand ?? sourceBand;
           if (halfwayBand is { } halfway)
           {
-            var surface = AsAboveSoBelow.surfaceBand(comp);
-            var band = surface + halfway.band - AsAboveSoBelow.surfaceBand(halfway.comp);
+            var surface = AsAboveSoBelow.map_surfaceBand(comp);
+            var band = surface + halfway.band - AsAboveSoBelow.map_surfaceBand(halfway.comp);
             if (surface != band)
               c2 = AsAboveSoBelow.Translate(comp, c2, band);
           }

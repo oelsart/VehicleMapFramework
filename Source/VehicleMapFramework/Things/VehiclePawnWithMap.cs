@@ -1133,10 +1133,7 @@ public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
     //map.powerNetGrid.DrawDebugPowerNetGrid();
     //DoorsDebugDrawer.DrawDebug();
     //map.mapDrawer.DrawMapMesh();
-    var origin = AsAboveSoBelow.Active
-      ? -AsAboveSoBelow.RectOfBand(map, AsAboveSoBelow.CurrentBand(map)).Min.ToVector3()
-      : Vector3.zero;
-    var drawPos = origin.ToBaseMapCoord(this);
+    var drawPos = Vector3.zero.ToBaseMapCoord(this);
     var component = map.GetCachedMapComponent<VehicleSectionLayerManager>();
     DrawVehicleMapMesh(drawPos, map, component);
     component?.UpdateAllSection();
@@ -1164,15 +1161,24 @@ public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
   {
     var mapDrawer = map.mapDrawer;
     if (component is null) return;
-    var scope = AsAboveSoBelow.Active ? AsAboveSoBelow.RectOfBand(map, AsAboveSoBelow.CurrentBand(map)) : default;
     var rot = FullRotation;
     var angle = this.FullAngle;
+    var bandComp = AsAboveSoBelow.Active ? AsAboveSoBelow.CompOf(map) : null;
+    var banded = bandComp is not null && AsAboveSoBelow.Banded(bandComp);
+    var currentBand = banded ? AsAboveSoBelow.CurrentBand(map) : 0;
     foreach (var section in sections(mapDrawer))
     {
-      if (AsAboveSoBelow.Active && !scope.Overlaps(section.CellRect))
-        continue;
+      var drawPos2 = drawPos;
+      if (banded)
+      {
+        var band = AsAboveSoBelow.BandOf(bandComp, section.CellRect.Min);
+        if (band > currentBand)
+          continue;
+        drawPos2 -= (Vector3.forward * AsAboveSoBelow.Slot(bandComp) * band).RotatedBy(angle);
+        drawPos2.y += AsAboveSoBelow.AltitudeOffset(band);
+      }
       
-      DrawSection(section, drawPos, rot, angle, component);
+      DrawSection(section, drawPos2, rot, angle, component);
     }
   }
 

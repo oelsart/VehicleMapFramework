@@ -679,15 +679,18 @@ public static class ModCompat
   public class AsAboveSoBelow : CompatBase<AsAboveSoBelow>
   {
     public const string HarmonyId = "astryl.asabovesobelow";
+    public static PropertyInfo Settings;
+    public static FieldInfo upperLevels;
     public static Func<int, int> SlotFor;
     public static FieldInfo pending;
-    public static Func<int> UpperLevels;
     public static ConstructorInfo PendingLayout;
-    public static FieldInfo bandCount;
-    public static FieldInfo bandHeight;
+    public static FieldInfo layout_bandCount;
+    public static FieldInfo layout_bandHeight;
     public static Func<Map, MapComponent> CompOf;
-    public static AccessTools.FieldRef<MapComponent, int> surfaceBand;
+    public static AccessTools.FieldRef<MapComponent, int> map_surfaceBand;
+    public static AccessTools.FieldRef<MapComponent, int> map_bandCount;
     public static Func<MapComponent, bool> Banded;
+    public static Func<MapComponent, int> Slot;
     public static Func<MapComponent, IntVec3, int> BandOf;
     public static Func<MapComponent, IntVec3, int, IntVec3> Translate;
     public static Func<MapComponent, int, bool> IsOpen;
@@ -696,7 +699,6 @@ public static class ModCompat
     public delegate bool GetBandRect(Map map, IntVec3 c, out CellRect band);
     public static GetBandRect TryBandRectOf;
     public static FastInvokeHandler TryResolveVisibleBelow;
-    private static Type SectionLayer_ABBelowV2;
     public static Lazy<TerrainDef> AB_OpenAir;
     public static Lazy<TerrainDef> AB_RoofSurface;
     
@@ -704,60 +706,79 @@ public static class ModCompat
     {
       Initialize("astryl.AsAboveSoBelow2", () =>
       {
+        Settings = AccessTools.Property("AsAboveSoBelow.ABMod:Settings");
+        upperLevels = AccessTools.Field("AsAboveSoBelow.ABSettings:upperLevels");
         SlotFor = AccessTools.MethodDelegate<Func<int, int>>("AsAboveSoBelow.ABBandMap:SlotFor");
         pending = AccessTools.Field("AsAboveSoBelow.ABBandedGeneration:pending");
-        UpperLevels = AccessTools.MethodDelegate<Func<int>>("AsAboveSoBelow.ABMapSizeLimit:get_UpperLevels");
         var t_PendingLayout = GenTypes.GetTypeInAnyAssembly("AsAboveSoBelow.ABBandedGeneration+PendingLayout");
         PendingLayout = AccessTools.Constructor(t_PendingLayout);
-        bandCount = AccessTools.Field(t_PendingLayout, "bandCount");
-        bandHeight = AccessTools.Field(t_PendingLayout, "bandHeight");
+        layout_bandCount = AccessTools.Field(t_PendingLayout, "bandCount");
+        layout_bandHeight = AccessTools.Field(t_PendingLayout, "bandHeight");
         CompOf = AccessTools.MethodDelegate<Func<Map, MapComponent>>("AsAboveSoBelow.ABBands:CompOf");
-        surfaceBand = AccessTools.FieldRefAccess<int>("AsAboveSoBelow.ABBandMap:surfaceBand");
+        map_surfaceBand = AccessTools.FieldRefAccess<int>("AsAboveSoBelow.ABBandMap:surfaceBand");
+        map_bandCount = AccessTools.FieldRefAccess<int>("AsAboveSoBelow.ABBandMap:bandCount");
         var handler = MethodInvoker.GetHandler(AccessTools.PropertyGetter("AsAboveSoBelow.ABBandMap:Banded"));
         Banded = component => (bool)handler(component);
-        var handler2 = MethodInvoker.GetHandler(AccessTools.Method("AsAboveSoBelow.ABBandMap:BandOf"));
-        BandOf = (component, c) => (int)handler2(component, Params<ValueTuple<IntVec3>>.Get(new ValueTuple<IntVec3>(c)));
-        var handler3 = MethodInvoker.GetHandler(AccessTools.Method("AsAboveSoBelow.ABBandMap:Translate"));
-        Translate = (component, c, toBand) => (IntVec3)handler3(component, Params<(IntVec3, int)>.Get((c, toBand)));
-        var handler4 = MethodInvoker.GetHandler(AccessTools.Method("AsAboveSoBelow.ABBandMap:IsOpen"));
-        IsOpen = (component, delta) => (bool)handler4(component, Params<ValueTuple<int>>.Get(new ValueTuple<int>(delta)));
+        var handler2 = MethodInvoker.GetHandler(AccessTools.PropertyGetter("AsAboveSoBelow.ABBandMap:Slot"));
+        Slot = component => (int)handler2(component);
+        var handler3 = MethodInvoker.GetHandler(AccessTools.Method("AsAboveSoBelow.ABBandMap:BandOf"));
+        BandOf = (component, c) => (int)handler3(component, Params<ValueTuple<IntVec3>>.Get(new ValueTuple<IntVec3>(c)));
+        var handler4 = MethodInvoker.GetHandler(AccessTools.Method("AsAboveSoBelow.ABBandMap:Translate"));
+        Translate = (component, c, toBand) => (IntVec3)handler4(component, Params<(IntVec3, int)>.Get((c, toBand)));
+        var handler5 = MethodInvoker.GetHandler(AccessTools.Method("AsAboveSoBelow.ABBandMap:IsOpen"));
+        IsOpen = (component, delta) => (bool)handler5(component, Params<ValueTuple<int>>.Get(new ValueTuple<int>(delta)));
         CurrentBand = AccessTools.MethodDelegate<Func<Map, int>>("AsAboveSoBelow.ABBandView:CurrentBand");
         RectOfBand = AccessTools.MethodDelegate<Func<Map, int, CellRect>>("AsAboveSoBelow.ABBands:RectOfBand");
         TryBandRectOf = AccessTools.MethodDelegate<GetBandRect>("AsAboveSoBelow.ABBandSafety:TryBandRectOf");
         TryResolveVisibleBelow = MethodInvoker.GetHandler(AccessTools.Method("AsAboveSoBelow.ABBands:TryResolveVisibleBelow"));
-        SectionLayer_ABBelowV2 = GenTypes.GetTypeInAnyAssembly("AsAboveSoBelow.SectionLayer_ABBelowV2", "AsAboveSoBelow");
-        VehicleSectionLayerManager.OrientedSectionLayerTypes.Add(SectionLayer_ABBelowV2);
         AB_OpenAir = new Lazy<TerrainDef>(() => DefDatabase<TerrainDef>.GetNamed("AB_OpenAir"));
         AB_RoofSurface = new Lazy<TerrainDef>(() => DefDatabase<TerrainDef>.GetNamed("AB_RoofSurface"));
       });
     }
+    
+    public static void UpperFloorAction<T>(Map map, Action<T, MapComponent, int> action, T args)
+    {
+      if (!Active || CompOf(map) is not { } comp || !Banded(comp)) return;
+      
+      for (var i = map_surfaceBand(comp) + 1; i < map_bandCount(comp); i++)
+      {
+        action(args, comp, i);
+      }
+    }
 
     public static void CopyBoolGrid(VehiclePawnWithMap vehicle, BoolGrid grid)
     {
-      if (Active &&
-          CompOf(vehicle.VehicleMap) is { } comp &&
-          Banded(comp))
+      UpperFloorAction(vehicle.VehicleMap, static (state, _, i) =>
       {
-        var cellRect = vehicle.MapRect;
-        for (var i = 1; i <= UpperLevels(); i++)
+        var origin = RectOfBand(state.vehicle.VehicleMap, i).Min;
+        foreach (var c in state.vehicle.MapRect)
         {
-          var origin = RectOfBand(vehicle.VehicleMap, i).Min;
-          foreach (var c in cellRect)
-          {
-            grid[c + origin] = grid[c];
-          }
+          state.grid[c + origin] = state.grid[c];
         }
-      }
+      }, (vehicle, grid));
+    }
+
+    public static void UnlockUpperCells(Map map, IntVec3 c)
+    {
+      var prev = c;
+      UpperFloorAction(map, (_c, comp, i) =>
+      {
+        var c2 = Translate(comp, _c, i);
+        var terrain = prev.Roofed(comp.map) ? AB_RoofSurface.Value : AB_OpenAir.Value;
+        comp.map.terrainGrid.SetTerrain(c2, terrain);
+        prev = c2;
+      }, c);
     }
     
-    protected override bool ShouldDrawSectionLayers => true;
-
-    public override void DrawSectionLayers(VehicleSectionLayerManager component, Section section, Vector3 drawPos,
-      Rot8 rot, float angle)
+    public static void LockUpperCells(Map map, IntVec3 c)
     {
-      component.DrawLayer(section, SectionLayer_ABBelowV2,
-        drawPos.WithYOffset(-Altitudes.AltInc * 20f / VehicleMapUtility.YCompress), rot, angle);
+      UpperFloorAction(map, static (c, comp, i) =>
+      {
+        comp.map.terrainGrid.SetTerrain(Translate(comp, c, i), VMF_DefOf.VMF_ImpassableFloor);
+      }, c);
     }
+
+    public static float AltitudeOffset(int band) => Altitudes.AltInc * 10f * band;
 
     public static IntVec3 TranslateToThingBand(IntVec3 c, Thing thing)
     {
@@ -773,15 +794,15 @@ public static class ModCompat
     public static TargetBand? GetTargetBand(Thing thing)
     {
       if (!Active || thing is null) return null;
-      
+
       var comp = CompOf(thing.Map);
       if (comp is null) return null;
-      
+
       if (!Banded(comp)) return null;
-      
+
       var band = BandOf(comp, thing.Position);
-      if (band == surfaceBand(comp)) return null;
-      
+      if (band == map_surfaceBand(comp)) return null;
+
       return new TargetBand(comp, band);
     }
 

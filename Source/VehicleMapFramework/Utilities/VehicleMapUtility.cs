@@ -794,10 +794,9 @@ public static class VehicleMapUtility
               result = thing.DrawPos.ToBaseMapCoord(vehicle);
               if (AsAboveSoBelow.Active &&
                   AsAboveSoBelow.CompOf(map) is { } comp &&
-                  AsAboveSoBelow.Banded(comp) &&
-                  AsAboveSoBelow.CurrentBand(map) > AsAboveSoBelow.BandOf(comp, thing.Position))
+                  AsAboveSoBelow.Banded(comp))
               {
-                result.y = AltitudeLayer.Terrain.AltitudeFor().YOffsetFull(vehicle);
+                result.y += AsAboveSoBelow.AltitudeOffset(AsAboveSoBelow.BandOf(comp, thing.Position));
               }
               component.cachedDrawPos[thing] = result;
             }

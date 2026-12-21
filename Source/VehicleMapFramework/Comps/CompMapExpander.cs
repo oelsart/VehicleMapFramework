@@ -140,24 +140,10 @@ public class CompMapExpander : ThingComp
         var map = comp.parent.Map;
         if (!respawningAfterLoad)
         {
-          MapComponent mapComp = null;
-          var banded = AsAboveSoBelow.Active &&
-                       (mapComp = AsAboveSoBelow.CompOf(map)) is not null &&
-                       AsAboveSoBelow.Banded(mapComp);
           foreach (var c in comp.parent.OccupiedRect())
           {
             map.terrainGrid.SetTerrain(c, VMF_DefOf.VMF_VehicleFloor);
-            if (banded)
-            {
-              var prev = c;
-              for (var i = 1; i <= AsAboveSoBelow.UpperLevels(); i++)
-              {
-                var c2 = AsAboveSoBelow.Translate(mapComp, c, i);
-                var terrain = prev.Roofed(map) ? AsAboveSoBelow.AB_RoofSurface.Value : AsAboveSoBelow.AB_OpenAir.Value;
-                map.terrainGrid.SetTerrain(c2, terrain);
-                prev = c2;
-              }
-            }
+            AsAboveSoBelow.UnlockUpperCells(map, c);
           }
         }
         vehicle.MapExpanderComps.Add(comp);
@@ -174,20 +160,10 @@ public class CompMapExpander : ThingComp
     var occupiedRect = parent.OccupiedRect();
     if (map.IsVehicleMapOf(out var vehicle))
     {
-      MapComponent mapComp = null;
-      var banded = AsAboveSoBelow.Active &&
-                   (mapComp = AsAboveSoBelow.CompOf(map)) is not null &&
-                   AsAboveSoBelow.Banded(mapComp);
       foreach (var c in occupiedRect)
       {
         map.terrainGrid.SetTerrain(c, VMF_DefOf.VMF_ImpassableFloor);
-        if (banded)
-        {
-          for (var i = 1; i <= AsAboveSoBelow.UpperLevels(); i++)
-          {
-            map.terrainGrid.SetTerrain(AsAboveSoBelow.Translate(mapComp, c, i), VMF_DefOf.VMF_ImpassableFloor);
-          }
-        }
+        AsAboveSoBelow.LockUpperCells(map, c);
       }
       vehicle.MapExpanderComps.Remove(this);
       if (IsBridge)
@@ -202,13 +178,10 @@ public class CompMapExpander : ThingComp
       foreach (var c in occupiedRect)
       {
         RemoveThings(c, map);
-        if (banded)
+        AsAboveSoBelow.UpperFloorAction(map, static (c, comp, i) =>
         {
-          for (var i = 1; i <= AsAboveSoBelow.UpperLevels(); i++)
-          {
-            RemoveThings(AsAboveSoBelow.Translate(mapComp, c, i), map);
-          }
-        }
+          RemoveThings(AsAboveSoBelow.Translate(comp, c, i), comp.map);
+        }, c);
         continue;
 
         static void RemoveThings(IntVec3 c, Map map)

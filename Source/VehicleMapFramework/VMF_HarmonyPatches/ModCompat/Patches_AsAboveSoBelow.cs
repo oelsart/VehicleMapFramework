@@ -2,7 +2,6 @@
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
-using UnityEngine;
 using Verse;
 using Verse.AI;
 using static VehicleMapFramework.ModCompat.AsAboveSoBelow;
@@ -32,15 +31,19 @@ public static class Patch_MapGenerator_GenerateMap
     if (parent is MapParent_Vehicle { Faction.IsPlayer: true, vehicle.VehicleDef: { } vehicleDef } &&
         !vehicleDef.HasModExtension<VehicleMapProps_Gravship>())
     {
-      var pendingLayout = PendingLayout.Invoke(null);
-      var upperLevels = UpperLevels();
+      var settings = AsAboveSoBelow.Settings.GetValue(null);
+      if (settings is null) return;
+      var upperLevels = (int)(AsAboveSoBelow.upperLevels.GetValue(settings) ?? 0);
       if (upperLevels < 1) return; // レベルが1つのみのマップでAASBのレイアウトを設定するとバグる。
+      var pendingLayout = PendingLayout.Invoke(null);
       var count = upperLevels + 1;
-      bandCount.SetValue(pendingLayout, count);
-      bandHeight.SetValue(pendingLayout, mapSize.z);
+      layout_bandCount.SetValue(pendingLayout, count);
+      var slotFor = SlotFor(mapSize.z);
+      var slot = ((slotFor / Section.Size) + 1) * Section.Size;
+      layout_bandHeight.SetValue(pendingLayout, mapSize.z);
       // surfaceBandは0 (default)
       pending.SetValue(null, pendingLayout);
-      mapSize = new IntVec3(mapSize.x, mapSize.y, count * SlotFor(mapSize.z));
+      mapSize = new IntVec3(mapSize.x, mapSize.y, count * slot);
     }
   }
 }
@@ -66,20 +69,6 @@ public static class Patch_Building_ABStairs2_CarveLanding
 public static class Patch_Patch_CameraDriver_ABClampToBand_Postfix
 {
   public static bool Prefix() => !Find.CurrentMap.IsVehicleMap || !VehicleMapFramework.Settings.drawPlanet;
-}
-
-[HarmonyPatchCategory(PatchCategories.AsAboveSoBelow)]
-[HarmonyPatch("AsAboveSoBelow.SectionLayer_ABBelowV2", "MaterialFor")]
-[PatchLevel(Level.Safe)]
-public static class Patch_SectionLayer_ABBelowV2_MaterialFor
-{
-  public static void Postfix(Map map, ref Material __result)
-  {
-    if (map.IsVehicleMap)
-    {
-      __result = SectionLayer_TerrainOnVehicle.GetMaterialWithZ(__result);
-    }
-  }
 }
 
 [HarmonyPatchCategory(PatchCategories.AsAboveSoBelow)]
@@ -133,7 +122,7 @@ public static class Patch_ABBandView_TryColonyAnchor
 [PatchLevel(Level.Sensitive)]
 public static class Patch_Patch_JobTracker_ABLocalizeJobLines_Prefix
 {
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
+  public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
   {
     var g_CenterVector3 = AccessTools.PropertyGetter(typeof(LocalTargetInfo), nameof(LocalTargetInfo.CenterVector3));
     var match = CodeMatch.Calls(g_CenterVector3);
@@ -179,7 +168,7 @@ public static class Patch_Patch_JobTracker_ABLocalizeJobLines_Prefix
           g_Item.CallvirtInstruction,
           CodeInstruction.LoadField(typeof(QueuedJob), nameof(QueuedJob.job)))
         .SetOperandAndAdvance(((Delegate)Patch_Pawn_JobTracker_DrawLinesBetweenTargets.CenterVector3VehicleOffsetJob).Method))
-      .InstructionEnumeration()
+      .Instructions()
       .MethodReplacer(CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_BaseMap_Thing);
   }
 }
@@ -189,7 +178,7 @@ public static class Patch_Patch_JobTracker_ABLocalizeJobLines_Prefix
 [PatchLevel(Level.Cautious)]
 public static class Patch_ABUIGeometry_LocalizeForPawn
 {
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+  public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
     return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_BaseMap_Thing);
   }
@@ -264,12 +253,12 @@ public static class Patch_Patch_Selector_ABSelectThrough_Postfix
 [PatchLevel(Level.Sensitive)]
 public static class Patch_Graphic_ABLink_Print
 {
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+  public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
     return PatchHelper.CreateCodeMatcherFast(instructions)
       .MatchStartForward(CodeMatch.Calls(AccessTools.Method(typeof(Graphic), nameof(Graphic.DrawOffset))))
       .InsertAfter(CachedMethodInfo.m_RotateForPrintNegate.CallInstruction)
-      .InstructionEnumeration()
+      .Instructions()
       .MethodReplacer(CachedMethodInfo.g_Thing_Rotation, CachedMethodInfo.m_RotationForPrint);
   }
 }
@@ -279,7 +268,7 @@ public static class Patch_Graphic_ABLink_Print
 [PatchLevel(Level.Sensitive)]
 public static class Patch_ABStairAnim_Begin
 {
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+  public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
     return instructions.MethodReplacer(
       (CachedMethodInfo.g_Thing_Rotation, CachedMethodInfo.m_BaseRotationVehicleDraw),
@@ -292,7 +281,7 @@ public static class Patch_ABStairAnim_Begin
 [PatchLevel(Level.Sensitive)]
 public static class Patch_ABStairAnim_ArtOff
 {
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+  public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
     return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Rotation, CachedMethodInfo.m_BaseRotationVehicleDraw);
   }
@@ -303,7 +292,7 @@ public static class Patch_ABStairAnim_ArtOff
 [PatchLevel(Level.Cautious)]
 public static class Patch_ABBandSafety_SweepVoid
 {
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+  public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
     return instructions.MethodReplacer(CachedMethodInfo.g_AllPawnsSpawned, CachedMethodInfo.m_AllPawnsSpawned_Reverse);
   }
