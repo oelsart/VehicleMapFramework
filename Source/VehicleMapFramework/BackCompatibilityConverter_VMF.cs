@@ -10,7 +10,7 @@ public class BackCompatibilityConverter_VMF : BackCompatibilityConverter
 {
   static BackCompatibilityConverter_VMF()
   {
-    ((List<BackCompatibilityConverter>)AccessTools.Field(typeof(BackCompatibility), "conversionChain").GetValue(null))
+    ((List<BackCompatibilityConverter>)AccessTools.Field(typeof(BackCompatibility), "conversionChain").GetValue(null)!)
       .Add(new BackCompatibilityConverter_VMF());
   }
 

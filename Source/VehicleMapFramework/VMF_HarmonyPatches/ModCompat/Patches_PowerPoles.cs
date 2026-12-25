@@ -1,5 +1,4 @@
 ﻿using System.Reflection;
-using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
 using SmashTools;
@@ -22,88 +21,46 @@ internal static class Patches_PowerPoles
 }
 
 [HarmonyPatchCategory(PatchCategories.PowerPoles)]
-[HarmonyPatch("RimForge.Buildings.Building_LongDistancePower", "CanLinkTo")]
+[HarmonyPatch("RimForge.Buildings.Building_LongDistanceCabled", "UponLinkAdded")]
 [PatchLevel(Level.Safe)]
-public static class Patch_Building_LongDistancePower_CanLinkTo
+public static class Patch_Building_LongDistanceCabled_UponLinkAdded
 {
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+  public static void Postfix(Building __instance, Building to, bool isOwner)
   {
-    return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Position, CachedMethodInfo.m_PositionOnBaseMap);
-  }
-
-  public static void Postfix(Building __instance, Building other, ref bool __result)
-  {
-    __result &= __instance.Map == other.Map ||
-                __instance.TryGetComp<CompPowerPole>(out var comp) && other.TryGetComp<CompPowerPole>(out var comp2) &&
-                comp.CanLinkTo(comp2);
-  }
-}
-
-[HarmonyPatchCategory(PatchCategories.PowerPoles)]
-[HarmonyPatch("RimForge.Buildings.Building_LongDistancePower", "TryAddLink")]
-[PatchLevel(Level.Safe)]
-public static class Patch_Building_LongDistancePower_TryAddLink
-{
-  public static void Postfix(Building __instance, Building item, bool __result)
-  {
-    if (__result && __instance.Map != item.Map &&
-        (__instance.GetComp<CompPowerPole>(), item.GetComp<CompPowerPole>()) is ({ } comp, { } comp2))
+    if (isOwner && LongEventHandler.ShouldWaitForEvent)
     {
-      comp.Connect(comp2);
+      LongEventHandler.ExecuteWhenFinished(AddEvent);
+      return;
     }
-  }
-}
 
-[HarmonyPatchCategory(PatchCategories.PowerPoles)]
-[HarmonyPatch("RimForge.Buildings.Building_LongDistancePower", "TryRemoveLink")]
-[PatchLevel(Level.Safe)]
-public static class Patch_Building_LongDistancePower_TryRemoveLink
-{
-  public static void Postfix(Building __instance, Building item, bool __result)
-  {
-    if (__result && (__instance.GetComp<CompPowerPole>(), item.GetComp<CompPowerPole>()) is ({ } comp, { } comp2) &&
-        comp.LinkedComp == comp2)
-    {
-      comp.Disconnect();
-    }
-  }
-}
+    AddEvent();
+    return;
 
-[HarmonyPatchCategory(PatchCategories.PowerPoles)]
-[HarmonyPatch("RimForge.Buildings.Building_LongDistancePower", "GetAllLinked")]
-public static class Patch_Building_LongDistancePower_GetAllLinked
-{
-  [PatchLevel(Level.Safe)]
-  public static IEnumerable<Building> Postfix(IEnumerable<Building> values, Building __instance)
-  {
-    foreach (var building in values)
+    void AddEvent()
     {
-      if (__instance.Map == building.Map)
+      if (isOwner && __instance.IsOnNonFocusedVehicleMapOf(out var vehicle) &&
+          to.def.thingClass.SameOrSubclassOf(Building_LongDistanceCabled))
       {
-        yield return building;
+        vehicle.AddEvent(MapVehicleEventDefOf.RecacheDrawPos,
+          () => GeneratePointsAsync(__instance, Params<(object, object)>.Get((__instance, to))),
+          HashCode.Combine(__instance, to).ToString());
       }
     }
   }
-
-  [MethodImpl(MethodImplOptions.NoInlining)]
-  [HarmonyReversePatch]
-  [PatchLevel(Level.Mandatory)]
-  public static IEnumerable<Building> GetAllLinked(Building instance, bool sanitize)
-  {
-    throw new NotImplementedException();
-  }
 }
 
 [HarmonyPatchCategory(PatchCategories.PowerPoles)]
-[HarmonyPatch("RimForge.Buildings.Building_LongDistancePower", "DisconnectAll")]
-public static class Patch_Building_LongDistancePower_DisconnectAll
+[HarmonyPatch("RimForge.Buildings.Building_LongDistanceCabled", "UponLinkRemoved")]
+[PatchLevel(Level.Safe)]
+public static class Patch_Building_LongDistanceCabled_UponLinkRemoved
 {
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+  public static void Postfix(Building __instance, Building from, bool isOwner)
   {
-    const string GetAllLinked = nameof(Patch_Building_LongDistancePower_GetAllLinked.GetAllLinked);
-    return instructions.MethodReplacer(
-      AccessTools.Method(Building_LongDistancePower, GetAllLinked),
-      ((Delegate)Patch_Building_LongDistancePower_GetAllLinked.GetAllLinked).Method);
+    if (isOwner && __instance.IsOnNonFocusedVehicleMapOf(out var vehicle) &&
+        from.def.thingClass.SameOrSubclassOf(Building_LongDistanceCabled))
+    {
+      vehicle.RemoveEvent(MapVehicleEventDefOf.RecacheDrawPos, HashCode.Combine(__instance, from).ToString());
+    }
   }
 }
 
@@ -133,6 +90,7 @@ public static class Patch_CompPowerPole_GetFlatConnectionPoint
   }
 }
 
+// TODO 1.8: Remove
 [HarmonyPatchCategory(PatchCategories.PowerPoles)]
 [HarmonyPatch("RimForge.Buildings.Building_LongDistancePower", "Power", MethodType.Getter)]
 [PatchLevel(Level.Mandatory)]
@@ -140,6 +98,6 @@ public static class Patch_Building_LongDistancePower_Power
 {
   public static void Postfix(ThingWithComps __instance, ref CompPower __result)
   {
-    __result ??= __instance.GetComp<CompPowerPole>();
+    __result ??= __instance.GetComp<CompPowerTrader>();
   }
 }
