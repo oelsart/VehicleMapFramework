@@ -19,10 +19,8 @@ using Verse.Sound;
 
 namespace VehicleMapFramework;
 
-public class MapVehicleEventDef : Def;
-
 [StaticConstructorOnStartup]
-public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
+public class VehiclePawnWithMap : VehiclePawn, IEventManager<MapVehicleEventDef>, IAttackTarget
 {
   private bool generatingVehicleMap;
   private Map interiorMap;
@@ -401,6 +399,8 @@ public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
 
   float IAttackTarget.TargetPriorityFactor => 0.15f;
 
+  EventManager<MapVehicleEventDef> IEventManager<MapVehicleEventDef>.EventRegistry { get; set; }
+
   public override IEnumerable<Gizmo> GetGizmos()
   {
     foreach (var gizmo in base.GetGizmos())
@@ -766,7 +766,6 @@ public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
     }
 
     base.SpawnSetup(map, respawningAfterLoad);
-    RegisterEvents();
     if (generatingVehicleMap)
       FrameDelay.DelayOne(vehicle => vehicle.RecacheDrawPos(vehicle.DrawPos), this);
     else RecacheDrawPos(DrawPos);
@@ -1069,7 +1068,6 @@ public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
       if (!Mathf.Approximately(Transform.rotation, rotation))
       {
         Transform.rotation = rotation;
-        CellDesignationsDirty();
       }
 
       interiorMap?.rememberedCameraPos.rootPos = drawLoc;
@@ -1111,7 +1109,7 @@ public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
     {
       cachedExactPos = cachedDrawPos;
     }
-    CellDesignationsDirty();
+    ((IEventManager<MapVehicleEventDef>)this).EventRegistry[MapVehicleEventDefOf.RecacheDrawPos].ExecuteEvents();
   }
 
   private void CellDesignationsDirty()
@@ -1400,6 +1398,12 @@ public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
 
   public new void RegisterEvents()
   {
+    var eventRegistry = ((IEventManager<MapVehicleEventDef>)this).EventRegistry;
+    if (eventRegistry is not null && eventRegistry.Initialized())
+      return;
+    
+    this.FillEventsDef<MapVehicleEventDef>();
+    
     this.AddEvent(VehicleEventDefOf.PositionChanged, ClearReachabilityCache);
     this.AddEvent(VehicleEventDefOf.RotationChanged, ClearReachabilityCache);
     this.AddEvent(VehicleEventDefOf.PositionChanged, () =>
@@ -1412,6 +1416,8 @@ public class VehiclePawnWithMap : VehiclePawn, IAttackTarget
         UpdateRootObjectPosition(sustainer);
       }
     });
+
+    this.AddEvent(MapVehicleEventDefOf.RecacheDrawPos, CellDesignationsDirty);
     ModCompatEvents?.Invoke(this);
     return;
 
