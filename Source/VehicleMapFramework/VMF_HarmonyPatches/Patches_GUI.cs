@@ -96,8 +96,8 @@ public static class Patch_SelectionDrawer_DrawSelectionBracketFor
 public static class Patch_ColonistBar_CheckRecacheEntries
 {
   private static readonly AccessTools.FieldRef<MapPawns, Map> map = AccessTools.FieldRefAccess<MapPawns, Map>("map");
-
   private static readonly List<Pawn> tmpList = [];
+  private static readonly List<Map> tmpMapList = [];
 
   public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
@@ -110,9 +110,20 @@ public static class Patch_ColonistBar_CheckRecacheEntries
       .InstructionEnumeration();
   }
 
-  private static IEnumerable<Map> ExcludeVehicleMaps(this IEnumerable<Map> maps)
+  internal static List<Map> ExcludeVehicleMaps(List<Map> maps)
   {
-    return maps?.Where(m => !m.IsVehicleMapOf(out var vehicle) || !vehicle.Spawned || m != vehicle.VehicleMap);
+    tmpMapList.Clear();
+    if (maps is not null)
+    {
+      foreach (var m in maps)
+      {
+        if (!m.IsVehicleMapOf(out var vehicle) || !vehicle.Spawned || m != vehicle.VehicleMap)
+        {
+          tmpMapList.Add(m);
+        }
+      }
+    }
+    return tmpMapList;
   }
 
   private static List<Pawn> FreeColonists(MapPawns instance)

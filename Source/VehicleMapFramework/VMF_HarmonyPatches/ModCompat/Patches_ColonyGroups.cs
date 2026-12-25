@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using Verse;
 
 namespace VehicleMapFramework.VMF_HarmonyPatches;
 
@@ -15,12 +16,19 @@ internal static class Patches_ColonyGroups
 }
 
 [HarmonyPatchCategory(PatchCategories.ColonyGroups)]
-[HarmonyPatch("TacticalGroups.TacticalColonistBar", "CheckRecacheEntries")]
+[HarmonyPatch("TacticalGroups.TacticalColonistBar", "RebuildEntries")]
 [PatchLevel(Level.Sensitive)]
-public static class Patch_TacticalColonistBar_CheckRecacheEntries
+public static class Patch_TacticalColonistBar_RebuildEntries
 {
-  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+  public static List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
   {
-    return Patch_ColonistBar_CheckRecacheEntries.Transpiler(instructions);
+    return PatchHelper.CreateCodeMatcherFast(instructions)
+      .MatchStartForward(CodeMatch.Calls(AccessTools.PropertyGetter(typeof(Find), nameof(Find.Maps))))
+      .Repeat(matcher =>
+      {
+        matcher.InsertAfterAndAdvance(
+          ((Delegate)Patch_ColonistBar_CheckRecacheEntries.ExcludeVehicleMaps).Method.CallInstruction);
+      })
+      .Instructions();
   }
 }
