@@ -11,7 +11,7 @@ internal static class Patches_TabulaRasa
 {
   static Patches_TabulaRasa()
   {
-    if (TabulaRasaCompat.Active)
+    if (TabulaRasa.Active)
     {
       VMF_Harmony.PatchCategory(PatchCategories.TabulaRasa);
     }

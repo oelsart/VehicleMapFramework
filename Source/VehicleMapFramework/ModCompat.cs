@@ -39,7 +39,6 @@ public static class ModCompat
   public static readonly bool MuzzleFlash = IsModActive("IssacZhuang.MuzzleFlash");
   public static readonly bool ProjectRimFactory = IsModActive("spdskatr.projectrimfactory");
   public static readonly bool SmarterConstruction = IsModActive("dhultgren.smarterconstruction");
-  public static readonly bool TabulaRasa = IsModActive("neronix17.toolbox");
   public static readonly bool VFEArchitect = IsModActive("VanillaExpanded.VFEArchitect");
   public static readonly bool VPsyE = IsModActive("VanillaExpanded.VPsycastsE");
   public static readonly bool VGE = IsModActive("vanillaexpanded.gravship");
@@ -57,7 +56,6 @@ public static class ModCompat
   public static readonly bool SmartPistol = IsModActive("rabiosus.smartpistol");
   public static readonly bool RealFogOfWar = IsModActive("Mlie.NWNRealFogOfWar");
   public static readonly bool RimWorldOfMagic = IsModActive("Torann.ARimworldOfMagic");
-  public static readonly bool CeleTech = IsModActive("TOT.CeleTech.MKIII");
   public static readonly bool PenTool = IsModActive("rabiosus.pentool");
   public static readonly bool PerspectiveShift = IsModActive("ferny.PerspectiveShift");
   public static readonly bool PauseOtherSettlements = IsModActive("esvn.PauseOtherSettlementsSimulation") || IsModActive("Kechna.PauseSettlementsFix");
@@ -512,9 +510,9 @@ public static class ModCompat
     }
   }
 
-  public class CeleTechCompat : CompatBase<CeleTechCompat>
+  public class CeleTech : CompatBase<CeleTech>
   {
-    static CeleTechCompat()
+    static CeleTech()
     {
       Initialize("TOT.CeleTech.MKIII", () =>
         ProjectileInterceptors.Register(((Delegate)InterceptProjectile).Method, null, null, priority: Priority.High));
@@ -529,9 +527,9 @@ public static class ModCompat
     }
   }
 
-  public class TabulaRasaCompat : CompatBase<TabulaRasaCompat>
+  public class TabulaRasa : CompatBase<TabulaRasa>
   {
-    static TabulaRasaCompat()
+    static TabulaRasa()
     {
       Initialize("neronix17.toolbox", () =>
         ProjectileInterceptors.Register(null,
@@ -1006,25 +1004,15 @@ public static class ModCompat
 
   public class PowerPoles : CompatBase<PowerPoles>
   {
-    public static Type Building_LongDistancePower { get; private set; }
     public static Type Building_LongDistanceCabled { get; private set; }
-    public static FastInvokeHandler IsLinkedTo { get; private set; }
-    public static FastInvokeHandler TryRemoveLink { get; private set; }
     public static FastInvokeHandler GeneratePointsAsync { get; private set; }
-    public static AccessTools.FieldRef<float> CableMaxDistance { get; private set; }
-    public static AccessTools.FieldRef<Thing, IDictionary> connectionToPoints { get; private set; }
 
     static PowerPoles()
     {
       Initialize("co.uk.epicguru.rimforgepoles", () =>
       {
-        Building_LongDistancePower = GenTypes.GetTypeInAnyAssembly("RimForge.Buildings.Building_LongDistancePower", "RimForge.Buildings");
         Building_LongDistanceCabled = GenTypes.GetTypeInAnyAssembly("RimForge.Buildings.Building_LongDistanceCabled", "RimForge.Buildings");
-        IsLinkedTo = MethodInvoker.GetHandler(AccessTools.Method(Building_LongDistancePower, "IsLinkedTo"));
-        TryRemoveLink = MethodInvoker.GetHandler(AccessTools.Method(Building_LongDistancePower, "TryRemoveLink"));
         GeneratePointsAsync = MethodInvoker.GetHandler(AccessTools.Method(Building_LongDistanceCabled, "GeneratePointsAsync"));
-        CableMaxDistance = AccessTools.StaticFieldRefAccess<float>(AccessTools.Field("RimForge.PolesSettings.PolesModSettings:CableMaxDistance"));
-        connectionToPoints = AccessTools.FieldRefAccess<Thing, IDictionary>(AccessTools.Field(Building_LongDistanceCabled, "connectionToPoints"));
       });
     }
   }

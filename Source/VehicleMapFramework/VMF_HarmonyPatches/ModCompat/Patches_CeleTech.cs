@@ -13,7 +13,7 @@ internal class Patches_CeleTech
 {
   static Patches_CeleTech()
   {
-    if (CeleTechCompat.Active)
+    if (CeleTech.Active)
     {
       VMF_Harmony.PatchCategory(PatchCategories.CeleTechArsenal);
     }

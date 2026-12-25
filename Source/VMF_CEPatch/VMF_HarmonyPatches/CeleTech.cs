@@ -10,7 +10,7 @@ public class Patches_CE_CeleTechCompat
 {
   static Patches_CE_CeleTechCompat()
   {
-    if (CeleTech)
+    if (CeleTech.Active)
     {
       VMF_Harmony.PatchCategory(PatchCategories.CeleTechArsenalCECompat);
       Patch_BlockerRegistry_CheckForCollisionBetweenCallback.Prefixes.Add(
