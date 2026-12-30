@@ -155,6 +155,8 @@ public static class Patch_WorkGiver_HaulToInventory_JobOnThing
 [HarmonyPatch("PickUpAndHaul.WorkGiver_HaulToInventory", "AllocateThingAtCell")]
 public static class Patch_WorkGiver_HaulToInventory_AllocateThingAtCell
 {
+  private static bool Prepare() => !PickUpAndHaulContinued;
+  
   [PatchLevel(Level.Safe)]
   public static void Prefix(Pawn pawn, Thing nextThing)
   {
