@@ -36,8 +36,6 @@ internal static class PatchCategories
 
   public const string CombatExtended = "VMF_Patches_CombatExtended";
 
-  public const string CombatExtendedVFECompat = "VMF_Patches_CombatExtendedVFECompat";
-
   public const string CombatExtendedVPsyECompat = "VMF_Patches_CombatExtendedVPsyECompat";
 
   public const string CombatExtendedRimatomicsCompat = "VMF_Patches_CombatExtendedRimatomicsCompat";
