@@ -45,12 +45,7 @@
 - Name: DrakkenLaserDrill
 - Name: EccentricTech_DefenseGrid
 - Name: EnergyShield
-  Mods:
-    - zzLib
-    - EnergyShield
 - Name: EnergyShield + CE
-  Mods:
-    - EnergyShieldCECompat
   Categories:
     - VMF_Patches_EnergyShieldCECompat
 - Name: ExosuitFramework
