@@ -12,11 +12,6 @@ internal class Patches_EnergyShield
     if (EnergyShield.Active)
     {
       VMF_Harmony.PatchCategory(PatchCategories.EnergyShield);
-
-      if (EnergyShield.CECompat)
-      {
-        VMF_Harmony.PatchCategory(PatchCategories.EnergyShieldCECompat);
-      }
     }
   }
 }

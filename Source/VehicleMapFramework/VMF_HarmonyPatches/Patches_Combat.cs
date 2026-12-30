@@ -524,13 +524,13 @@ public static class Patch_Explosion_AffectCell
 {
   [HarmonyPriority(Priority.Normal)]
   [PatchLevel(Level.Safe)]
-  public static void Postfix(Explosion __instance, IntVec3 c)
+  public static void Postfix(Explosion __instance, IntVec3 c, bool __runOriginal)
   {
-    if (c.TryGetVehicleMap(__instance.Map, out var vehicle))
+    if (__runOriginal && c.TryGetVehicleMap(__instance.Map, out var vehicle))
     {
       var c2 = c.ToVehicleMapCoord(vehicle);
       if (!c2.InBounds(vehicle.VehicleMap)) return;
-      using var _ = new VirtualTeleporter(__instance, vehicle.VehicleMap, __instance.Position.ToVehicleMapCoord(vehicle));
+      using var _ = new VirtualTeleporter(__instance, vehicle.VehicleMap, __instance.Position.ToVehicleMapCoord(vehicle), true);
       AffectCell(__instance, c2, c);
     }
   }
@@ -544,16 +544,13 @@ public static class Patch_Explosion_AffectCell
     _ = Transpiler(null);
     throw new NotImplementedException();
 
-    IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    List<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
       return PatchHelper.CreateCodeMatcherFast(instructions)
         .MatchStartForward(new CodeMatch(OpCodes.Ldarg_1),
           CodeMatch.Calls(AccessTools.Method(typeof(Explosion), "ShouldCellBeAffectedOnlyByDamage")))
         .Repeat(matcher => matcher.SetOpcodeAndAdvance(OpCodes.Ldarg_2))
-        .InstructionEnumeration()
-        .MethodReplacer(
-          (CachedMethodInfo.g_Thing_Position, CachedMethodInfo.m_PositionOnTargetMap),
-          (CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_TargetMapOrMap));
+        .Instructions();
     }
   }
 }

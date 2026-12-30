@@ -648,14 +648,14 @@ public static class ModCompat
   public class EnergyShield : CompatBase<EnergyShield>
   {
     public static Type Building_Shield { get; private set;}
-    public static bool CECompat { get; private set;}
 
     static EnergyShield()
     {
       Initialize("zhuzi.AdvancedEnergy.Shields", () =>
       {
-        Building_Shield = AccessTools.TypeByName("zhuzi.AdvancedEnergy.Shields.Shields.Building_Shield");
-        CECompat = IsModActive("cn.zhuzijun.EnergyShieldCECompat");
+        Building_Shield = GenTypes.GetTypeInAnyAssembly(
+          "zhuzi.AdvancedEnergy.Shields.Shields.Building_Shield",
+          "zhuzi.AdvancedEnergy.Shields.Shields");
       });
     }
   }
