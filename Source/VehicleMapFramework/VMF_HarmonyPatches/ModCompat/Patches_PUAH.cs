@@ -69,6 +69,19 @@ public static class Patch_WorkGiver_HaulToInventory_SortedHaulables
 }
 
 [HarmonyPatchCategory(PatchCategories.PickUpAndHaul)]
+[HarmonyPatch("PickUpAndHaul.WorkGiver_HaulToInventory", "SchedulePickupAndDeliveryFor")]
+[PatchLevel(Level.Cautious)]
+public static class Patch_WorkGiver_HaulToInventory_SchedulePickupAndDeliveryFor
+{
+  private static bool Prepare() => PickUpAndHaulContinued;
+	
+  public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+  {
+    return instructions.MethodReplacer(CachedMethodInfo.g_Thing_Map, CachedMethodInfo.m_TargetMapOrMap);
+  }
+}
+
+[HarmonyPatchCategory(PatchCategories.PickUpAndHaul)]
 [HarmonyPatch("PickUpAndHaul.WorkGiver_HaulToInventory+ReverseThingPositionComparer", "Compare")]
 [PatchLevel(Level.Cautious)]
 public static class Patch_ReverseThingPositionComparer_Compare
